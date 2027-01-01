@@ -97,7 +97,7 @@ namespace NightRun
             float winTop;
             float top = _top - extra - Target(out why, out winTop);
             Canvas dc = _frame.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
+            Camera dcam = WindowArea.CamOf(dc);
             return RectTransformUtility.WorldToScreenPoint(dcam, _frame.TransformPoint(new Vector3(0f, -top, 0f))).y;
         }
 
@@ -122,7 +122,7 @@ namespace NightRun
             float screenY;
             if (!BattleView.BarTopScreenY(out screenY) && !RouteView.BarTopScreenY(out screenY)) return null;
             Canvas fc = parent.GetComponentInParent<Canvas>();
-            Camera fcam = fc != null && fc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? fc.rootCanvas.worldCamera : null;
+            Camera fcam = WindowArea.CamOf(fc);
             Vector2 local;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(Screen.width / 2f, screenY), fcam, out local)) return null;
             return local.y - parent.rect.yMax;
@@ -174,10 +174,10 @@ namespace NightRun
         {
             p = Vector2.zero;
             Canvas fc = from.GetComponentInParent<Canvas>();
-            Camera fcam = fc != null && fc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? fc.rootCanvas.worldCamera : null;
+            Camera fcam = WindowArea.CamOf(fc);
             Vector2 sp = RectTransformUtility.WorldToScreenPoint(fcam, world);
             Canvas dc = _frame.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
+            Camera dcam = WindowArea.CamOf(dc);
             Vector2 lp;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_frame, sp, dcam, out lp)) return false;
             p = new Vector2(lp.x, -lp.y);

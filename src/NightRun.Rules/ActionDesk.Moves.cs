@@ -38,17 +38,47 @@ namespace NightRun.Rules
             if (w == null || !w.IsMelee) return ActionQuote.No("weapon");
             string why;
             if (b.ZapMeleeBlocked(actor, w, a.Hand, out why)) return ActionQuote.No(why);
-            if (t == null || (t.Down && !t.Captive) || t.IsAlly) return ActionQuote.No("target");
-            if (!b.Grid.InBounds(a.Cell) || !b.MeleeReachesFrom(a.Cell, w, t.Pos)) return ActionQuote.No("reach");
-            if (!b.CanWalkTo(actor, a.Cell, b.ChargeCellsOf(actor))) return ActionQuote.No("reach");
+            if (!CanTarget(t)) return ActionQuote.No("target");
+            if (!CanWalkIn(b, actor, a, t)) return ActionQuote.No("reach");
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, price);
         }
 
 
 
-        internal static bool ChargeStrikes(Battle b, Unit actor, WeaponSpec w, Unit t)
+
+        private static bool CanWalkIn(Battle b, Unit actor, BattleAction a, Unit t)
         {
-            return !actor.Down && !b.IsOver && !(t.Down && !t.Captive) && b.MeleeReachesFrom(actor.Pos, w, t.Pos);
+            return b.Grid.InBounds(a.Cell) && ReachesFrom(b, actor, a, a.Cell, t)
+                && (!ActionTraits.WalksIn(a, actor) || b.CanWalkTo(actor, a.Cell, b.WalkInCells(actor, a.Type)));
+        }
+
+        private static bool ReachesFrom(Battle b, Unit actor, BattleAction a, Pos from, Unit t)
+        {
+            return a.Type == ActionType.Cqb ? b.Grid.Adjacent(from, t.Pos) : b.MeleeReachesFrom(from, b.WeaponInHand(actor, a.Hand), t.Pos);
+        }
+
+
+        private static bool CanTarget(Unit t) { return t != null && !t.IsAlly && (!t.Down || t.Captive); }
+
+
+        private static void Blow(IActionHost h, System.Action strike)
+        {
+            List<Unit> up = h.StandCaptives();
+            try { strike(); }
+            finally { h.SeatCaptives(up); }
+        }
+
+
+        internal static bool WalkIn(Battle b, IActionHost h, Unit actor, BattleAction a)
+        {
+            return !ActionTraits.WalksIn(a, actor) || h.WalkTo(actor, a.Cell, b.WalkInCells(actor, a.Type), a.TargetId);
+        }
+
+
+
+        internal static bool Strikes(Battle b, Unit actor, BattleAction a, Unit t)
+        {
+            return !actor.Down && !b.IsOver && !(t.Down && !t.Captive) && ReachesFrom(b, actor, a, actor.Pos, t);
         }
 
         private static bool PerformCharge(Battle b, IActionHost h, Unit actor, in ActionQuote q)
@@ -57,14 +87,12 @@ namespace NightRun.Rules
             Unit t = q.Plan.Target;
             WeaponSpec w = b.WeaponInHand(actor, a.Hand);
             int dmgPct = b.ChargeDamagePct(actor.Pos, t.Pos);
-            if (!h.WalkTo(actor, a.Cell, b.ChargeCellsOf(actor), t.Id)) return false;
+            if (!WalkIn(b, h, actor, a)) return false;
             Pay(actor, q);
             actor.ChargeUsed = true;
-            if (!ChargeStrikes(b, actor, w, t)) return true;
+            if (!Strikes(b, actor, a, t)) return true;
             int nth = b.Attacked(actor);
-            List<Unit> up = h.StandCaptives();
-            try { b.ResolveAttack(AttackSpecs.Charge(b, actor, w, t, a.Hand, dmgPct, nth)); }
-            finally { h.SeatCaptives(up); }
+            Blow(h, () => b.ResolveAttack(AttackSpecs.Charge(b, actor, w, t, a.Hand, dmgPct, nth)));
             return true;
         }
 

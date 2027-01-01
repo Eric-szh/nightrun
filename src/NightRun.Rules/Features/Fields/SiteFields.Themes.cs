@@ -86,7 +86,7 @@ namespace NightRun.Rules
 
 
 
-        private static readonly string[] ThemeLooks = { "upper_lobby", "upper_med_out", "upper_med", "upper_sec_out", "upper_sec", "upper_eng_out", "upper_eng", "upper_ser_out", "upper_ser" };
+        private static readonly string[] ThemeLooks = UpperZones.Looks(), ZoneIds = Array.ConvertAll(UpperZones.All, z => z.Id);
 
         public static readonly SiteSection ThemeGoods = Sec("themes.loot", "主题房的货。哪一档在 tier_basis 里是 0，那一档可以不写", "Loot of a themed room. A tier whose number in tier_basis is 0 can be left out",
             Join(Join(Tiers("Themes", Opt), Odds(x => "Themes")),
@@ -103,13 +103,13 @@ namespace NightRun.Rules
         public static readonly SiteSection Theme = Sec("themes", "一种主题房", "One room theme",
             Must("id", "Themes", "\"你的模组id.名字\"，站上的 theme 写它；两个地点不能重名", "\"your_mod_id.name\", used by theme on a station; two sites cannot share one", (d, v, at) => FullName(d, v, at, x => d.Theme.Id = x)),
             Must("name", "Themes", "叫什么，字表键：指着路线图上的卡片时写", "Its name, a localization key: shown when you point at the card on the route map", (d, v, at) => Text(d, v, at, x => d.Theme.NameKey = x)),
-            Opt("look", "Themes", "卡片底色，地点的 look 写了 upper 的还换地板、墙、灯光、摆设：" + string.Join("、", ThemeLooks) + "；不写就照地点的", "Colour of the card and, with look = upper on the site, floor, walls, light and decorations: " + string.Join(", ", ThemeLooks) + "; as the rest of the site if left out", (d, v, at) => Word(d, v, at, x => d.Theme.Look = x, ThemeLooks)),
+            Opt("look", "Themes", "属于上层区哪个区：卡片换成区的颜色，路线图上画进那个区，地点的 look 写了 upper 的还换地板、墙、灯光、摆设：" + string.Join("、", ThemeLooks) + "；不写就照地点的", "Which Upper Levels zone it belongs to: the card takes the zone colour, the route map draws it in that zone and, with look = upper on the site, floor, walls, light and decorations change too: " + string.Join(", ", ThemeLooks) + "; as the rest of the site if left out", (d, v, at) => Word(d, v, at, x => d.Theme.Look = x, ThemeLooks)),
             Ours(Opt("table", "Themes", "货表的内部名字", "Internal name of the loot table", (d, v, at) => Text(d, v, at, x => d.TableName = x))),
             Must("loot", "Themes", "这种房间的箱子出什么货，一个字典，见下", "What containers in these rooms hold, a dictionary, see below", (d, v, at) => ReadGoods(d, v, at, d.Theme.Loot, "", ThemeGoods)),
             Opt("item_box", "Themes", "物品 id → 进哪种箱子（box_kinds 里的 id）；没写的、这间没有那种箱子的，放进东西最多的那只", "Item id to the kind of container it goes in, an id from box_kinds; anything not listed, or whose kind is not in the room, goes in the fullest container", ReadItemBox),
             Opt("vault", "Themes", "隔间，一个字典，见下；不写没有", "A vault, a dictionary, see below; none if left out", (d, v, at) => { d.Theme.Vault = Usual(new ThemeLoot { RoomHot = 0 }); Inside(d, v, at, Vault); }),
             Opt("rules", "Themes", "这里特别的规矩，一串：cold 冷、shelf_tip 货架 F 推得倒", "Special rules here, a list: cold, or shelf_tip (shelves, F, can be pushed over)", (d, v, at) => { string[] all = { RoomRuleIds.Cold, RoomRuleIds.ShelfTip }; Several(d, v, at, all, all, x => d.Theme.Rules = x); }),
-            Opt("carry", "Themes", "里面的雇佣兵身上带哪一类消耗品：lobby、med、sec、eng、ser；不写不带", "Which consumables the mercenaries in it carry: lobby, med, sec, eng or ser; none if left out", (d, v, at) => Pick(d, v, at, x => d.Theme.MercZone = x, new[] { "lobby", "med", "sec", "eng", "ser" }, new[] { MercZones.Lobby, MercZones.Med, MercZones.Sec, MercZones.Eng, MercZones.Ser })),
+            Opt("carry", "Themes", "里面的雇佣兵身上带哪一类消耗品：" + string.Join("、", ZoneIds) + "；不写不带", "Which consumables the mercenaries in it carry: " + string.Join(", ", ZoneIds) + "; none if left out", (d, v, at) => Pick(d, v, at, x => d.Theme.MercZone = x, ZoneIds, Array.ConvertAll(UpperZones.All, z => z.Merc))),
             Opt("card", "Themes", "布局里的刷卡门 d 收哪个部门的卡：sec（不写就是）、med、eng、ser；指挥卡都能开", "Which department's card opens the card door (d) in the layout: sec (default), med, eng or ser; a command card opens any", (d, v, at) => Pick(d, v, at, x => d.Theme.CardDept = x, new[] { "sec", "med", "eng", "ser" }, new[] { 1, 2, 3, 4 })));
 
         private static void ReadThemes(SiteDraft d, object v, string at)

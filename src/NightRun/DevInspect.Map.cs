@@ -482,7 +482,7 @@ namespace NightRun
             var sb = new System.Text.StringBuilder();
             Canvas sc = _devRoot != null ? _devRoot.GetComponentInParent<Canvas>() : null;
             if (sc == null) return "路线图没开着";
-            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             sb.Append("screen=").Append(Screen.width).Append('x').Append(Screen.height).AppendLine();
             if (_demoRoute != null) sb.Append("demo_entry=").Append(_demoRoute.Entry).Append(" picking=").Append(RunSession.PickingEntry ? 1 : 0).AppendLine();
             foreach (KeyTarget t in _keyTargets)
@@ -517,7 +517,7 @@ namespace NightRun
             var sb = new System.Text.StringBuilder();
             Canvas sc = _devRoot != null ? _devRoot.GetComponentInParent<Canvas>() : null;
             if (sc == null) { ok = false; return "路线图没开着"; }
-            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             int checkedPts = 0, outside = 0;
             foreach (KeyTarget t in _keyTargets)
             {

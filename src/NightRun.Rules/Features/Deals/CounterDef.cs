@@ -133,6 +133,16 @@ namespace NightRun.Rules
             return null;
         }
 
+
+        internal static bool ReadWant(object one, out Row r, out string item, out int count)
+        {
+            r = one as Row ?? new Row { { "item", one } };
+            object v;
+            item = r.TryGetValue("item", out v) ? v as string : null;
+            count = AuthorCalls.Num(r, "count", 1);
+            return !string.IsNullOrEmpty(item) && count >= 1;
+        }
+
         private string ReadHandover(Row a)
         {
             object v;
@@ -143,11 +153,12 @@ namespace NightRun.Rules
             if (l == null) return why;
             foreach (object o in l)
             {
-                var r = o as Row ?? new Row { { "item", o } };
+                Row r;
+                string item;
+                int n;
+                bool read = ReadWant(o, out r, out item, out n);
                 AllyText name = r.TryGetValue("name", out v) && v != null ? AllyFields.Line(v) : null;
-                string item = r.TryGetValue("item", out v) ? v as string : null;
-                int n = AuthorCalls.Num(r, "count", 1);
-                if (string.IsNullOrEmpty(item) || n < 1) return "wants 里每样写物品 id，或 item、count（1 以上）、name";
+                if (!read) return "wants 里每样写物品 id，或 item、count（1 以上）、name";
                 Wants.Add(new CounterWant(item, n, name));
             }
             Worth = AuthorCalls.Num(a, "worth", 0);

@@ -499,7 +499,7 @@ namespace NightRun
                 case "nr_icon_chase": return Color.white;
                 case "nr_icon_pain": return e.Tone == 2 ? HdHot : new Color(0.96f, 0.60f, 0.33f);
                 case "nr_icon_aim": case "nr_icon_stun": case "nr_icon_watch": case "nr_icon_retaliate": case "nr_icon_dazzle":
-                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": case "nr_icon_pinned": return HdYellow;
+                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": case "nr_icon_pinned": case "nr_icon_fear": return HdYellow;
             }
             return HdArmor;
         }

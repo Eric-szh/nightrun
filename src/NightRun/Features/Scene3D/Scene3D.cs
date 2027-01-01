@@ -29,24 +29,31 @@ namespace NightRun
             public override int GetHashCode() { return unchecked(Tex * 397 ^ Uv.GetHashCode()); }
         }
 
-        private struct Quad { internal Vector3 A, B, C, D; internal Vector2 Ta, Tb, Tc, Td; internal Tile Tile; internal Color Color; internal Color Mark; }
+        private struct Quad { internal Vector3 A, B, C, D; internal Vector2 Ta, Tb, Tc, Td; internal Tile Tile; internal Color Color; internal Color Mark; internal float Fade; }
         private struct Heap { internal float Far; internal int No, From, To; }
 
         private static readonly Rect Whole = new Rect(0f, 0f, 1f, 1f);
 
 
         internal RenderTexture Out { get { return _shot.OnBoard ? _still : _moving; } }
-        private readonly RenderTexture _still, _moving, _again, _atlas;
+        private readonly RenderTexture _still, _moving, _again, _skinned, _atlas;
         private RenderTexture _marks;
         private Texture2D _read;
         private readonly Material _solid = new Material(Canvas.GetDefaultCanvasMaterial());
         private readonly Material _paint = new Material(Canvas.GetDefaultCanvasMaterial()), _copy = new Material(Shader.Find("Hidden/BlitCopy"));
         private readonly CommandBuffer _cmd = new CommandBuffer { name = "nightrun.scene3d" };
         private readonly MaterialPropertyBlock _with = new MaterialPropertyBlock();
-        private readonly Sheet _sheet = new Sheet(), _onto = new Sheet(), _full = new Sheet(), _flat = new Sheet();
+        private readonly Sheet _sheet = new Sheet(), _skin = new Sheet(), _onto = new Sheet(), _full = new Sheet(), _flat = new Sheet();
 
 
         internal Color Mark = Color.black;
+
+
+
+
+
+        internal float Fade = 1f;
+        private float _skinAt;
 
         private readonly Dictionary<Key, Tile> _tiles = new Dictionary<Key, Tile>();
         private int _x, _y, _rowHigh;
@@ -65,7 +72,7 @@ namespace NightRun
         internal Scene3D(int w, int h, int board)
         {
             int smooth = Mathf.Max(1, QualitySettings.antiAliasing);
-            _still = Rt(w, h, false, board); _moving = Rt(w, h, false, smooth); _again = Rt(w, h, false, smooth); _atlas = Rt(AtlasSize, AtlasSize, true, 1);
+            _still = Rt(w, h, false, board); _moving = Rt(w, h, false, smooth); _again = Rt(w, h, false, smooth); _skinned = Rt(w, h, false, smooth); _atlas = Rt(AtlasSize, AtlasSize, true, 1);
             _full.Quad(null, new Vector3(-1f, 1f), new Vector3(2f, 0f), new Vector3(0f, -2f), Whole, Color.white);
             _full.Upload();
             _solid.SetVector("_TextureSampleAdd", new Vector4(1f, 1f, 1f, 0f));
@@ -88,8 +95,8 @@ namespace NightRun
 
         internal void Drop()
         {
-            foreach (RenderTexture t in new[] { _still, _moving, _again, _atlas, _ground, _marks }) UnityEngine.Object.Destroy(t);
-            foreach (Sheet s in new[] { _sheet, _onto, _full, _flat }) UnityEngine.Object.Destroy(s.Mesh);
+            foreach (RenderTexture t in new[] { _still, _moving, _again, _skinned, _atlas, _ground, _marks }) UnityEngine.Object.Destroy(t);
+            foreach (Sheet s in new[] { _sheet, _skin, _onto, _full, _flat }) UnityEngine.Object.Destroy(s.Mesh);
             UnityEngine.Object.Destroy(_read);
             UnityEngine.Object.Destroy(_paint);
             UnityEngine.Object.Destroy(_solid);
@@ -169,6 +176,7 @@ namespace NightRun
             _heaps.Clear();
             _backdrop = null;
             Mark = Color.black;
+            Fade = 1f;
             if (_y > AtlasSize * 3 / 4) Forget();
         }
 
@@ -187,7 +195,7 @@ namespace NightRun
 
         internal void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Tile t, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Color color)
         {
-            _quads.Add(new Quad { A = _shot.Local(a), B = _shot.Local(b), C = _shot.Local(c), D = _shot.Local(d), Ta = ta, Tb = tb, Tc = tc, Td = td, Tile = t, Color = color, Mark = Mark });
+            _quads.Add(new Quad { A = _shot.Local(a), B = _shot.Local(b), C = _shot.Local(c), D = _shot.Local(d), Ta = ta, Tb = tb, Tc = tc, Td = td, Tile = t, Color = color, Mark = Mark, Fade = Fade });
         }
 
         internal void Face(Vector3 a, Vector3 b, Vector3 c, Tile t, Color color) { Face(a, b, c, t, Whole, color); }
@@ -208,7 +216,7 @@ namespace NightRun
         {
             _quads.Add(new Quad
             {
-                A = a, B = b, C = c, D = a + (b - a) + (c - a), Tile = t, Color = color, Mark = Mark,
+                A = a, B = b, C = c, D = a + (b - a) + (c - a), Tile = t, Color = color, Mark = Mark, Fade = Fade,
                 Ta = new Vector2(part.xMin, part.yMax), Tb = new Vector2(part.xMax, part.yMax), Tc = new Vector2(part.xMin, part.yMin), Td = new Vector2(part.xMax, part.yMin),
             });
         }
@@ -255,7 +263,7 @@ namespace NightRun
                     Quad q = _quads[i];
                     Color c = q.Mark;
                     if (only != null && c != only.Value) continue;
-                    c.a = q.Color.a;
+                    c.a = q.Color.a * q.Fade;
                     Rect from = q.Tile.Atlas;
                     _flat.Quad(_atlas, q.A, q.B, q.C, q.D, In(from, q.Ta), In(from, q.Tb), In(from, q.Tc), In(from, q.Td), c, c, c, c);
                 }
@@ -276,44 +284,66 @@ namespace NightRun
             _cmd.SetRenderTarget(to);
             _cmd.ClearRenderTarget(false, true, sky);
             Lay(_sheet, _paint, through);
+            if (_skinAt <= 0f) return;
+            _cmd.SetRenderTarget(_skinned);
+            _cmd.ClearRenderTarget(false, true, sky);
+            Lay(_skin, _paint, through);
+            _cmd.SetRenderTarget(to);
+            _cmd.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.identity);
+            Paint(_full, 0, _paint, _skinned, new Color(1f, 1f, 1f, _skinAt));
         }
 
         private void Fill()
         {
-            bool board = _shot.OnBoard;
-            _sheet.Clear();
-            if (_backdrop != null) Floor(_backdrop.Value);
-            if (board) foreach (Patch p in _patches) Floor(p);
-            else Floor();
+            _skinAt = 0f;
+            foreach (Quad q in _quads) if (q.Fade < 1f) _skinAt = Mathf.Max(_skinAt, q.Fade);
             for (int i = 0; i < _heaps.Count; i++) { Heap h = _heaps[i]; h.To = i + 1 < _heaps.Count ? _heaps[i + 1].From : _quads.Count; _heaps[i] = h; }
             _heaps.Sort((a, b) => a.Far != b.Far ? b.Far.CompareTo(a.Far) : a.No.CompareTo(b.No));
+            Fill(_sheet, false);
+            if (_skinAt > 0f) Fill(_skin, true);
+        }
+
+
+        private void Fill(Sheet to, bool skin)
+        {
+            bool board = _shot.OnBoard;
+            to.Clear();
+            if (_backdrop != null) Floor(to, _backdrop.Value);
+            if (board) foreach (Patch p in _patches) Floor(to, p);
+            else Floor(to);
             foreach (Heap h in _heaps)
                 for (int i = h.From; i < h.To; i++)
                 {
                     Quad q = _quads[i];
+                    Color c = q.Color;
+                    if (q.Fade < 1f)
+                    {
+                        if (!skin) continue;
+                        c.a *= q.Fade / _skinAt;
+                    }
                     Rect from = board ? q.Tile.Uv : q.Tile.Atlas;
-                    _sheet.Quad(board ? q.Tile.Tex : _atlas, q.A, q.B, q.C, q.D, In(from, q.Ta), In(from, q.Tb), In(from, q.Tc), In(from, q.Td), q.Color, q.Color, q.Color, q.Color);
+                    to.Quad(board ? q.Tile.Tex : _atlas, q.A, q.B, q.C, q.D, In(from, q.Ta), In(from, q.Tb), In(from, q.Tc), In(from, q.Td), c, c, c, c);
                 }
-            _sheet.Upload();
+            to.Upload();
         }
 
         private static Vector2 In(Rect r, Vector2 t) { return new Vector2(r.x + r.width * t.x, r.y + r.height * t.y); }
 
-        private void Floor(Patch p)
+        private void Floor(Sheet to, Patch p)
         {
             Vector3 a = _shot.Local(new Vector3(p.A.x, 0f, -p.A.y));
-            _sheet.Quad(p.Tex, a, _shot.Local(new Vector3(p.B.x, 0f, -p.B.y)) - a, _shot.Local(new Vector3(p.C.x, 0f, -p.C.y)) - a, p.Uv, p.Color);
+            to.Quad(p.Tex, a, _shot.Local(new Vector3(p.B.x, 0f, -p.B.y)) - a, _shot.Local(new Vector3(p.C.x, 0f, -p.C.y)) - a, p.Uv, p.Color);
         }
 
 
-        private void Floor()
+        private void Floor(Sheet to)
         {
             float w = 1f / _area.width, h = 1f / _area.height;
             for (int y = 0; y < _area.height; y++) for (int x = 0; x < _area.width; x++)
             {
                 Vector3 a = Corner(x, y), b = Corner(x + 1, y), c = Corner(x, y + 1), d = Corner(x + 1, y + 1);
                 Vector3 o = _shot.Local(a);
-                _sheet.Quad(_ground, o, _shot.Local(b) - o, _shot.Local(c) - o, new Rect(x * w, 1f - (y + 1) * h, w, h), Grey(a), Grey(b), Grey(c), Grey(d));
+                to.Quad(_ground, o, _shot.Local(b) - o, _shot.Local(c) - o, new Rect(x * w, 1f - (y + 1) * h, w, h), Grey(a), Grey(b), Grey(c), Grey(d));
             }
         }
 

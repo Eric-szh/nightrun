@@ -143,7 +143,8 @@ namespace NightRun.Rules
             v.Shotgun = true;
             v.AimBonus = aimed ? AimHitFor(by, w) : 0;
             v.FanCells = ShotgunCells(by.Pos, origin, aim, w);
-            v.Fan = YourPelletFan(by, w, aimed, held.Rounds, origin, aim, null, v.FanCells, v.Shots);
+            int sneak;
+            v.Fan = YourPelletFan(by, w, aimed, held.Rounds, origin, aim, null, v.FanCells, v.Shots, out sneak, out v.FanLost);
             return v;
         }
         public ShotPreview PreviewShotAt(int hand, Pos aim) { return PreviewShotAt(Player, hand, aim); }

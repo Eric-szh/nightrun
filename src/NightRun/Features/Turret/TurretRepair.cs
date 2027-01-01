@@ -10,7 +10,7 @@ namespace NightRun
 
     internal static class TurretRepair
     {
-        public const string ScrapId = "scrap_metal";
+        public const string ScrapId = SiteLoot.ScrapId;
         public const int HpPerScrap = 20;
 
         public const int LostPerMend = 1;
@@ -21,7 +21,7 @@ namespace NightRun
         internal sealed class BodyRule : DragRule
         {
             public override string Tag { get { return "修炮塔"; } }
-            public override bool IsDragged(GameItem dragged) { return dragged.identifier == ScrapId; }
+            public override bool IsDragged(GameItem dragged) { return GameBridge.MaterialId(dragged) == ScrapId; }
             public override bool IsTarget(GameItem target) { return TurretItem.Is(target); }
             public override bool Can(GameItem dragged, GameItem target) { return InShop && Hurt(target) && !NoElectronic(target); }
             public override bool Do(GameItem dragged, GameItem target) { return Can(dragged, target) && Mend(dragged, target); }

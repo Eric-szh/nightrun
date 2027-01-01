@@ -36,7 +36,7 @@ namespace NightRun
             float drawnDeep = Def.Top != null ? Def.Top.Value.H / Art : 0f, front = -(At.y + (f.Y + f.H) / Art);
             _half = Mathf.Lerp(f.W / Art, Def.Wide / 100f, m) / 2f;
 
-            float high = CoverHigh <= 0f ? Def.High / 100f : CoverHigh - (Def.Shape == SolidShape.Box && Def.Rise != null ? Rise().height : 0f);
+            float high = CoverHigh <= 0f ? Def.High / 100f : Mathf.Max(0f, CoverHigh - (Def.Shape == SolidShape.Box && Def.Rise != null ? Rise().height : 0f));
             _high = Mathf.Lerp(f.H / Art, high, m);
             _deep = Def.Shape == SolidShape.Board ? 0f : Mathf.Lerp(drawnDeep, Def.Deep / 100f, m);
             _foot = new Vector3(Mathf.Lerp(At.x + (f.X + f.W / 2f) / Art, At.center.x, m), 0f, Mathf.Lerp(front + drawnDeep / 2f, middle, m));
@@ -75,7 +75,7 @@ namespace NightRun
             Side(1, 1, -1, 1, front, 0.9f);
             Side(1, -1, 1, 1, side, 0.76f);
             Side(-1, 1, -1, -1, side, 0.8f);
-            _scene.Face(Corner(-1, 1, 1), Corner(1, 1, 1), Corner(-1, 1, -1), Top(), _color);
+            if (_shot.Sees(Corner(0, 1, 0), Vector3.up)) _scene.Face(Corner(-1, 1, 1), Corner(1, 1, 1), Corner(-1, 1, -1), Top(), _color);
             if (Def.Rise == null) return;
             Rect up = Rise();
             Vector3 low = _foot + new Vector3(up.x, _high, -_deep / 2f), high = low + Vector3.up * up.height;
@@ -106,7 +106,7 @@ namespace NightRun
                 if (!_shot.Sees(l, new Vector3(side.z, 0f, -side.x))) continue;
                 _scene.Face(l, r, Edge(i - 1, 0f), Edge(i, 0f), t, new Vector2(From[i], 1f), new Vector2(To[i], 1f), new Vector2(From[i], 0f), new Vector2(To[i], 0f), Dim(0.85f + 0.15f * Mathf.Cos(a)));
             }
-            for (int i = 3; i > 0; i--)
+            for (int i = 3; i > 0 && _shot.Sees(Corner(0, 1, 0), Vector3.up); i--)
                 _scene.Face(Edge(7 - i, 1f), Edge(i, 1f), Edge(8 - i, 1f), Edge(i - 1, 1f), top, OnTop(7 - i), OnTop(i), OnTop(8 - i), OnTop(i - 1), _color);
             if (Def.Rise == null) return;
             Rect up = Rise();

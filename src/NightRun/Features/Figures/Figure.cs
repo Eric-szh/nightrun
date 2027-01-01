@@ -682,14 +682,14 @@ namespace NightRun
             else
             {
                 double x = _lean - 12 * m, y = 0.5 + _bob + _pose.Get("swing");
-                if (_main != null)
-                {
-                    double a = FigureItem.Radians(_pose.Get("wang")), g = _back ? -Tilt : Tilt;
-                    _gun = _pose.Has("wang") && !_pistol ? _main.Blade(new[] { 0, Math.Sin(a) + g * Math.Cos(a), m * Math.Cos(a) }, new[] { 0, Math.Cos(a) - g * Math.Sin(a), -m * Math.Sin(a) }) : _main.Turn(78, 0.9);
-                    if (_back) _gun = _gun.Flip();
-                }
+                if (_main != null) _gun = Dangling(_main, _back);
                 Hang(_gun, x, y, _gun.Grip, out _gx, out _gy);
                 _fore = new[] { _lean + 12 * m, 0.5 + _bob - _pose.Get("swing") };
+                if (_two != null)
+                {
+                    _gun2 = Dangling(_two, !_back);
+                    Hang(_gun2, _fore[0], _fore[1], _gun2.Grip, out _gx2, out _gy2);
+                }
             }
             double[] off = _pose.All("off");
             if (off != null && _arms == null)
@@ -699,6 +699,15 @@ namespace NightRun
                 _fore = new[] { _foreMag[0] - (_back ? 0 : 3.5), _foreMag[1] };
             }
             if (_main != null) _shot.Muzzle = At(_gun.Muzzle);
+        }
+
+
+        private HeldShape Dangling(FigureItem art, bool flip)
+        {
+            double a = FigureItem.Radians(_pose.Get("wang")), g = _back ? -Tilt : Tilt;
+            int m = _back ? -1 : 1;
+            HeldShape s = _pose.Has("wang") && art.Kind != MotionSlots.Hand ? art.Blade(new[] { 0, Math.Sin(a) + g * Math.Cos(a), m * Math.Cos(a) }, new[] { 0, Math.Cos(a) - g * Math.Sin(a), -m * Math.Sin(a) }) : art.Turn(78, 0.9);
+            return flip ? s.Flip() : s;
         }
 
 
@@ -730,8 +739,7 @@ namespace NightRun
             }
             else if (_back && !Over)
             {
-                Stick(_gun, _gx, _gy);
-                if (_gun2 != null) Stick(_gun2, _gx2, _gy2);
+                StickBoth();
                 Reach(hold.Off, _fore); Seal(1);
                 Reach(hold.Main, At(_gun.Grip)); Seal(1);
             }
@@ -759,13 +767,13 @@ namespace NightRun
             if (_back)
             {
                 if (!Over) return;
-                Stick(_gun, _gx, _gy);
+                StickBoth();
                 Reach(hold.Off, _fore); Seal(1);
                 Reach(hold.Main, At(_gun.Grip)); Seal(1);
                 return;
             }
             bool top = _pistol && !_pose.On("carry");
-            if (!top) Stick(_gun, _gx, _gy);
+            if (!top) StickBoth();
             Reach(hold.Off, new[] { _fore[0] + (!Long ? 0 : _pose.On("carry") ? 1 : 3.5), _fore[1] }); Seal(1);
             Reach(hold.Main, At(_gun.Grip)); Seal(1);
             if (_pose.On("mag") && _foreMag != null) Magazine(_foreMag, Fist(hold.Off), _gun);
@@ -776,6 +784,12 @@ namespace NightRun
             if (_gun2 == null) return;
             Stick(_gun2, _gx2, _gy2);
             Fingers(_hand2[0], _hand2[1], Fist(hold.Main));
+        }
+
+        private void StickBoth()
+        {
+            Stick(_gun, _gx, _gy);
+            if (_gun2 != null) Stick(_gun2, _gx2, _gy2);
         }
 
         private uint Fist(string limb) { return Piece(_frame.Limbs[limb].Parts[1]).Fist(); }

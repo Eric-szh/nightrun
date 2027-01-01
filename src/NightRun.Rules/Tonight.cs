@@ -216,6 +216,12 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        internal static int LayoutHeads(RouteNode n, bool rats) { return MapFoes.Heads(n.Layout) + (rats ? n.Layout.Reinforcements + n.Extra : 0); }
+
+
         public static void Apply(Route r, TonightKind k, SiteDef site, RulesConfig c)
         {
             if (r == null) return;
@@ -230,7 +236,7 @@ namespace NightRun.Rules
             if (front != null) front.TonightExtra += d.DoorGuards.Of(c);
             MorePeople(r, RatOrder(r, site, order), d.More.Of(c));
 
-            Func<RouteNode, int> there = n => d.Thieves ? Count(n.Layout, Thieves) : MapFoes.Heads(n.Layout) + (rats ? n.Layout.Reinforcements + n.Extra : 0);
+            Func<RouteNode, int> there = n => d.Thieves ? Count(n.Layout, Thieves) : LayoutHeads(n, rats);
             Spread(order, d.Fewer.Of(c), (n, g) => there(n) > g, n => { n.TonightFewer++; if (d.ComeBack) n.TonightReturners++; });
             Spread(order, d.ToGun.Of(c), (n, g) => Count(n.Layout, Challenge.ArmedIn(r.SiteId, n)) > g, n => n.TonightToGun++);
             Spread(order, d.ToPipe.Of(c), (n, g) => Count(n.Layout, Pistols) > g, n => n.TonightToPipe++);

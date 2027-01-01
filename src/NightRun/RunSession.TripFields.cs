@@ -59,7 +59,7 @@ namespace NightRun
                     Row("画面用", nameof(_fadeStart), nameof(_packCard), nameof(_packMissPage), nameof(_packWin)),
                     Row("物品编号对名字，换存档也不变，丢下时也不清", nameof(_itemNames)),
                     Row("库存来的登记，收尾时清；丢下时由 ShelfRegistered 那一步清", nameof(_shelfRegistered)),
-                    Row("结算结果，每次结算换新的", nameof(_end)),
+                    Row("结算结果，每次结算、每趟到达换新的", nameof(_end)),
                     Row("开发记录，只在开发版", nameof(_devMissing), nameof(_devRoomSeed), nameof(_drAmmo0), nameof(_drItems0), nameof(_etLast), nameof(_etLines), nameof(_etOn), nameof(_etPart), nameof(_etSum),
                         nameof(_rec), nameof(_recBattle), nameof(_rtLines), nameof(_rtOn), nameof(_rtSeq0)),
                     Row("自己有 Forget 的类，里面的由它管", nameof(RoomCapture), nameof(RoomGround), nameof(TakenItems)),
@@ -75,15 +75,13 @@ namespace NightRun
                 {
                     case ClearAt.Arrive:
                         _trip = new TripState();
+                        BattleView.StrikesAnew();
                         _loot.Clear(LootClear.NewTrip);
                         WindowPieces.Clear();
                         _rooms = new TripRooms();
                         RoomCapture.Forget();
                         _challengeNote = "";
-                        _end.BountyHeads = 0;
-                        _end.BountyPaid = 0;
-                        _end.ThievesKilled = 0;
-                        _end.CareGuns.Clear();
+                        _end = new EndResult();
                         _devRoute = false;
                         RoomGround.Forget();
                         TakenItems.Forget();
@@ -130,7 +128,6 @@ namespace NightRun
                         Clear(ClearAt.Depart);
                         Clear(ClearAt.Boxes);
                         Clear(ClearAt.Home);
-                        _end = new EndResult();
                         _carried = null;
                         _state = null;
                         _note = "";

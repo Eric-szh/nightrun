@@ -40,12 +40,15 @@ namespace NightRun.Rules
         public AmbushKind Kind;
         public int People;
         public bool FromRight;
+
+        public int Pack;
         public RoomLayout Layout;
 
         public bool Ambush;
 
         public int Gate = -1;
     }
+
 
 
 
@@ -62,6 +65,47 @@ namespace NightRun.Rules
         {
             SiteDef site = Sites.ById(siteId);
             return site != null && site.Ambush.Rooms.Length > 0 ? site.Ambush.Rooms : null;
+        }
+
+
+
+
+
+        public static string SegZone(Route r, int a, int b)
+        {
+            string from = a >= 0 ? r.Nodes[a].Zone : null;
+            if (ZonePacks(r.SiteId, from) != null) return from;
+            return b >= 0 ? r.Nodes[b].Zone : from;
+        }
+
+
+
+
+
+        public static CorridorRoom Caught(Route r, string siteId, int a, int b, AmbushScore s, Rng rng, RulesConfig c, out double[] probs, AmbushKind? force = null, int? pack = null)
+        {
+            string zone = SegZone(r, a, b);
+            AmbushKind kind = RouteNet.PickKind(siteId, s, rng, c, out probs, zone);
+            if (force.HasValue && Has(siteId, force.Value, zone)) kind = force.Value;
+            return Roll(siteId, kind, rng, c, zone, pack);
+        }
+
+
+        private static string[] ZonePacks(string siteId, string zone)
+        {
+            SiteZone z = Sites.ZoneById(siteId, zone);
+            return z != null ? z.Ambush : null;
+        }
+
+
+
+
+        private static string Chars(string siteId, AmbushKind kind, string zone, int pack = 0)
+        {
+            string[] own = ZonePacks(siteId, zone);
+            if (own != null && kind != AmbushKind.Pass) return kind == AmbushKind.Question ? "" : own[pack];
+            SiteDef site = Sites.ById(siteId);
+            return site != null ? site.Ambush.Chars(kind) : "";
         }
 
 
@@ -85,18 +129,17 @@ namespace NightRun.Rules
         }
 
 
-        public static char PersonChar(string siteId, AmbushKind kind, int i)
+        public static char PersonChar(string siteId, AmbushKind kind, int i, string zone = null, int pack = 0)
         {
-            SiteDef site = Sites.ById(siteId);
-            string chars = site != null ? site.Ambush.Chars(kind) : "";
+            string chars = Chars(siteId, kind, zone, pack);
             return chars.Length == 0 ? '\0' : chars[i < chars.Length ? i : 0];
         }
 
 
-        public static bool Has(string siteId, AmbushKind kind)
+        public static bool Has(string siteId, AmbushKind kind, string zone = null)
         {
             SiteDef site = Sites.ById(siteId);
-            return site == null || site.Ambush.Rooms.Length == 0 || site.Ambush.Chars(kind).Length > 0;
+            return site == null || site.Ambush.Rooms.Length == 0 || Chars(siteId, kind, zone).Length > 0;
         }
 
 
@@ -115,7 +158,7 @@ namespace NightRun.Rules
 
 
 
-        public static CorridorRoom Build(string siteId, int index, AmbushKind kind, int people, bool fromRight = false)
+        public static CorridorRoom Build(string siteId, int index, AmbushKind kind, int people, bool fromRight = false, string zone = null, int pack = 0)
         {
             CorridorDef[] defs = For(siteId);
             if (defs == null || defs.Length == 0) throw new ArgumentException("地点 " + siteId + " 没有过道房");
@@ -126,7 +169,7 @@ namespace NightRun.Rules
             var patrols = new List<int[]>();
             for (int i = 0; i < n; i++)
             {
-                char ch = PersonChar(siteId, kind, i);
+                char ch = PersonChar(siteId, kind, i, zone, pack);
                 if (ch == '\0') throw new ArgumentException("地点 " + siteId + " 的过道房没有" + kind + "这一类");
                 int[] at = kind == AmbushKind.Sneak ? d.Sneak[i] : kind == AmbushKind.Fight ? d.Fight[i] : kind == AmbushKind.Question ? d.Talk[i] : d.Pass;
                 rows[at[1]][at[0]] = ch;
@@ -138,10 +181,12 @@ namespace NightRun.Rules
                         rows[y][x] = rows[y][x] == 'P' ? 'E' : rows[y][x] == 'E' ? 'P' : rows[y][x];
             var map = new string[rows.Length];
             for (int y = 0; y < rows.Length; y++) map[y] = new string(rows[y]);
-            var layout = new RoomLayout(0, patrols.Count > 0 ? patrols.ToArray() : null, map) { Corridor = true };
+
+            string[] own = ZonePacks(siteId, zone);
+            var layout = new RoomLayout(0, patrols.Count > 0 ? patrols.ToArray() : null, map) { Corridor = true, Locals = own != null && kind != AmbushKind.Pass ? own[pack] : "" };
             return new CorridorRoom
             {
-                SiteId = siteId, Index = Array.IndexOf(defs, d), Def = d, Kind = kind, People = n, FromRight = fromRight, Layout = layout,
+                SiteId = siteId, Index = Array.IndexOf(defs, d), Def = d, Kind = kind, People = n, FromRight = fromRight, Pack = pack, Layout = layout,
                 Ambush = kind == AmbushKind.Fight && Sites.Find(siteId).Ambush.FightIsAmbush == true,
             };
         }
@@ -149,13 +194,20 @@ namespace NightRun.Rules
 
 
 
-        public static CorridorRoom Roll(string siteId, AmbushKind kind, Rng rng, RulesConfig c)
+        public static CorridorRoom Roll(string siteId, AmbushKind kind, Rng rng, RulesConfig c, string zone = null, int? forcePack = null)
         {
             CorridorDef[] defs = For(siteId);
             if (defs == null || defs.Length == 0) return null;
             int index = rng.Next(defs.Length);
+            string[] own = ZonePacks(siteId, zone);
+            int pack = 0;
+            if (own != null && kind != AmbushKind.Pass)
+            {
+                pack = forcePack ?? rng.Next(own.Length);
+                if (MapFoes.At(own[pack][0]).Def.Pest) kind = AmbushKind.Fight;
+            }
             int people = People(siteId, kind, rng, c);
-            return Build(siteId, index, kind, people);
+            return Build(siteId, index, kind, people, zone: zone, pack: pack);
         }
 
 

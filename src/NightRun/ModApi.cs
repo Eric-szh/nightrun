@@ -17,7 +17,7 @@ namespace NightRun
 
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 19;
+        public const int ApiVersion = 20;
 
         public static void Expose()
         {

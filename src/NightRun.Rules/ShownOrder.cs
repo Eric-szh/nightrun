@@ -157,7 +157,7 @@ namespace NightRun.Rules
             {
                 case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
                 case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
-                case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
+                case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Feared: case EventType.Guarded: case EventType.LuckSaved:
                 case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:
                 case EventType.AllySaid: case EventType.AllyTaken:
                 case EventType.Shielded:
@@ -238,20 +238,21 @@ namespace NightRun.Rules
         private static bool Acts(BattleEvent n) { return Animated(n.Type) && n.Type != EventType.Noise && n.Type != EventType.FeatureFx; }
 
 
+
+
+
         public int ChargeAt(out int hit)
         {
-            hit = -1;
+            int run = -1;
             for (int i = 0; i < _queue.Count; i++)
             {
-                if (At(i).Type != EventType.Moved) { if (Breaks(At(i))) return -1; continue; }
-                for (int j = i + 1; j < _queue.Count; j++)
-                {
-                    BattleEvent n = At(j);
-                    if (n.UnitId == At(i).UnitId && (n.Type == EventType.MeleeHit || n.Type == EventType.MeleeMiss)) { hit = j; return i; }
-                    if (Breaks(n)) return -1;
-                }
-                return -1;
+                BattleEvent n = At(i);
+                bool his = run < 0 || n.UnitId == At(run).UnitId;
+                if (n.Type == EventType.Moved && run < 0) run = i;
+                else if (his && (n.Type == EventType.MeleeHit || n.Type == EventType.MeleeMiss)) { hit = i; return run; }
+                else if (Breaks(n) && !(his && NextStrike(n.Type))) break;
             }
+            hit = -1;
             return -1;
         }
 

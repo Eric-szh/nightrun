@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NightRun.Rules
 {
@@ -199,6 +201,23 @@ namespace NightRun.Rules
         public static readonly PlaceRule MissOther = new PlaceRule("MissOther", FromCarried, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
 
         public static readonly PlaceRule AnyGear = new PlaceRule("AnyGear", FromCarried, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
+
+        public static HashSet<T> InsideOthers<T>(IEnumerable<T> items, Func<T, bool> backpack, Func<T, IEnumerable<T>> below)
+        {
+            return new HashSet<T>(items.Where(x => !backpack(x)).SelectMany(below));
+        }
+
+
+
+
+
+        public static HashSet<T> PresetInner<T>(IEnumerable<T> all, Func<T, bool> backpack, Func<T, IEnumerable<T>> below, IEnumerable<T> vest)
+        {
+            HashSet<T> inner = InsideOthers(all, backpack, below);
+            inner.ExceptWith(vest.Except(InsideOthers(vest, backpack, below)));
+            return inner;
+        }
+
 
         public static readonly PlaceRule PresetSave = new PlaceRule("PresetSave", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.Gear), Skip(Pool.Vest) }, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 

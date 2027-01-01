@@ -215,7 +215,8 @@ namespace NightRun
                 if (watched.Count > 0) tries.Add(q => blocked(q) || (watched.Contains(q) && q != to));
             }
             tries.Add(blocked);
-            if (harms != null) tries.InsertRange(0, tries.ConvertAll<Func<Pos, bool>>(bl => q => bl(q) || q != to && harms.Contains(q)));
+            Func<Func<Pos, bool>, Func<Pos, bool>> avoiding = bl => q => bl(q) || q != to && harms.Contains(q);
+            if (harms != null) tries.InsertRange(0, tries.ConvertAll<Func<Pos, bool>>(bl => avoiding(bl)));
             int ti = g.Index(to);
             foreach (Func<Pos, bool> bl in tries)
             {
@@ -224,7 +225,7 @@ namespace NightRun
                 if (dist[ti] == steps) return WithStart(from, g.WayBack(parent, from, to));
             }
 
-            foreach (Func<Pos, bool> bl in harms == null ? new[] { blocked } : new Func<Pos, bool>[] { q => blocked(q) || q != to && harms.Contains(q), blocked })
+            foreach (Func<Pos, bool> bl in harms == null ? new[] { blocked } : new[] { avoiding(blocked), blocked })
             {
                 int[] back = g.Flood(to, bl, steps, null);
                 if (back[g.Index(from)] < 0) continue;
@@ -896,7 +897,7 @@ namespace NightRun
         private static float AlarmRunBeat(BattleEvent e, int index)
         {
 
-            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_alarm_run"), Ui.Bad, 0.8f);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_alarm_run"), Ui.Bad, HitWord.OverIcon);
             return 0.45f;
         }
 
@@ -1000,7 +1001,7 @@ namespace NightRun
         private static float AttackBrokenBeat(BattleEvent e, int index)
         {
             if (e.Amount != 0) return NoBeat;
-            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.attack_broken"), Ui.Dim, 0.8f);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.attack_broken"), Ui.Dim, HitWord.OverIcon);
             return 0.35f;
         }
 
@@ -1014,7 +1015,7 @@ namespace NightRun
 
         private static float RalliedBeat(BattleEvent e, int index)
         {
-            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.float_rallied"), Ui.Bad, 0.8f);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.float_rallied"), Ui.Bad, HitWord.OverIcon);
             return 0.35f;
         }
 

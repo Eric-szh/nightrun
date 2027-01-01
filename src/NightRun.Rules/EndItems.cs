@@ -202,11 +202,17 @@ namespace NightRun.Rules
 
         private void TakePasses()
         {
-            var found = new HashSet<T>();
-            foreach (T it in _loot.All) if (it != null && _host.Pass(it)) found.Add(it);
-            found.UnionWith(_host.Ask(PlaceRules.GatePass).List(_host.Pass));
+            HashSet<T> found = Passes();
             Drop(found, it => { _loot.Forget(it); _host.ForgetStashed(it); }, null, null);
             if (found.Count > 0) _host.Say(EndSay.PassesTaken, null, null, found.Count, null, null);
+        }
+
+
+        private HashSet<T> Passes()
+        {
+            var found = new HashSet<T>(_loot.All.Where(x => x != null && _host.Pass(x)));
+            found.UnionWith(_host.Ask(PlaceRules.GatePass).List(_host.Pass));
+            return found;
         }
 
         private void CountAbandoned()
@@ -577,15 +583,9 @@ namespace NightRun.Rules
         private void TakeCut()
         {
             if (!_host.CutOn) return;
-            T best = null;
-            long worth = -1;
-            foreach (T item in _loot.All)
-            {
-                if (!_host.Ask(PlaceRules.CutPick).Is(item)) continue;
-                long v = _host.Worth(item);
-                if (v > worth) { best = item; worth = v; }
-            }
+            T best = CutPick(null);
             if (best == null) { _host.Say(EndSay.NoCut, null, null, 0, null, null); return; }
+            long worth = _host.Worth(best);
             string id = _host.Id(best), name = _host.Name(best);
             foreach (T k in CutLeaves(best))
             {
@@ -596,6 +596,35 @@ namespace NightRun.Rules
             if (stuck.Count > 0) { _loot.Take(stuck); return; }
             CutName = name;
             _host.Say(EndSay.Cut, best, null, worth, id, name);
+        }
+
+        private T CutPick(ICollection<T> gone)
+        {
+            T best = null;
+            long worth = -1;
+            PlaceQuery<T> pick = _host.Ask(PlaceRules.CutPick);
+            foreach (T item in _loot.All)
+            {
+                if (gone != null && gone.Contains(item) || !pick.Is(item)) continue;
+                long v = _host.Worth(item);
+                if (v > worth) { best = item; worth = v; }
+            }
+            return best;
+        }
+
+
+
+
+
+        public HashSet<T> WouldLose()
+        {
+            var lose = new HashSet<T>();
+            foreach (T x in _host.LeftBehind())
+                if (!Keeps(x)) { lose.Add(x); lose.UnionWith(_host.Kids(x, "留在别的房间的：里面的")); }
+            lose.UnionWith(Passes());
+            T best = _host.CutOn ? CutPick(lose) : null;
+            if (best != null) { lose.Add(best); lose.UnionWith(_host.Kids(best, "有人抽成：里面的")); }
+            return lose;
         }
 
 

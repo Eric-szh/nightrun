@@ -62,8 +62,23 @@ namespace NightRun.Rules
         public static UtilityDef Find(string id, bool piercingAmmo = false)
         {
             if (id == null) return null;
-            UtilityDef[] all = All;
-            return Array.Find(all, d => d.ItemId == id) ?? (piercingAmmo ? Array.Find(all, d => d.AnyPiercing) : null);
+            return Array.Find(All, d => d.ItemId == id) ?? (piercingAmmo ? AnyPiercing : null);
+        }
+
+
+        public static UtilityDef AnyPiercing { get { return Array.Find(All, d => d.AnyPiercing); } }
+
+
+
+
+
+        public static void PutIn(Loadout lo, UtilityDef d, WeaponSpec blade)
+        {
+            if (blade != null && (lo.UtilityBlade == null || blade.Damage > lo.UtilityBlade.Damage)) lo.UtilityBlade = blade;
+            if (d == null) return;
+            if (d.Fx.Dazzle) lo.UtilityLight = true;
+            if (d.Fx.Pry) lo.UtilityCrowbar = true;
+            lo.Passives |= SlotSet.Of(d);
         }
 
 
@@ -188,8 +203,6 @@ namespace NightRun.Rules
         public bool Pry { get { return Has(SlotGive.Pry); } }
 
         public bool HandBody { get { return Has(SlotGive.HandBody); } }
-
-        public bool NotAmmoInSlot { get { return Pierce; } }
 
         public bool UseFromSlot { get { return Has(SlotGive.UseFromSlot); } }
     }

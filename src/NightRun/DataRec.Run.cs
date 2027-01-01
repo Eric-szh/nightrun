@@ -328,12 +328,7 @@ namespace NightRun
             List<GameItem> all = ItemPlaces.List(PlaceRules.DataRecItems), gearItems = GearWindow.Items();
             GameItem left = GearWindow.ItemIn(0), right = GearWindow.ItemIn(1);
 
-            var inner = new HashSet<GameItem>();
-            foreach (GameItem it in all)
-            {
-                if (it == null || it.IsTag("BACKPACK_TAG")) continue;
-                foreach (GameItem c in it.FindAllChildItems()) inner.Add(c);
-            }
+            HashSet<GameItem> inner = PlaceRules.InsideOthers(all, x => x == null || x.IsTag("BACKPACK_TAG"), x => x.FindAllChildItems());
             foreach (GameItem it in all)
             {
                 if (it == null || inner.Contains(it)) continue;

@@ -22,7 +22,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas cv = rt.GetComponentInParent<Canvas>();
-            Camera cam = cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(cv);
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, c[0]), b = RectTransformUtility.WorldToScreenPoint(cam, c[2]);
             const int nx = 40, ny = 16;
             var rows = new System.Text.StringBuilder();
@@ -52,7 +52,7 @@ namespace NightRun
             RectTransform rt = el.background.rectTransform;
             var shape = new GridShapeBuilder(target.modifiedShape);
             Canvas cv = rt.GetComponentInParent<Canvas>();
-            Camera cam = cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(cv);
             var rows = new System.Text.StringBuilder();
             int w = shape.width, h = shape.height;
             for (int cy = 0; cy < h; cy++)
@@ -127,7 +127,7 @@ namespace NightRun
                 RectTransform rt = el.background.rectTransform;
                 Rect r = rt.rect;
                 Canvas cv = rt.GetComponentInParent<Canvas>();
-                Camera cam = cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(cv);
                 gap = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(
                     r.xMin + r.width * (cx + 0.5f) / shape.width, r.yMax - r.height * (cy + 0.5f) / shape.height, 0f)));
                 bandage = ModHelper.SpawnItem("bandage");

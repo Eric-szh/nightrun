@@ -193,7 +193,11 @@ namespace NightRun.Rules
 
 
 
-        public static SlotSet PassiveOf(string id, bool piercingAmmo = false) { return SlotSet.Of(UtilityDefs.Find(id, piercingAmmo)); }
+        public static SlotSet PassiveOf(string id, bool piercingAmmo = false)
+        {
+            SlotSet its = SlotSet.Of(UtilityDefs.Find(id));
+            return piercingAmmo && id != null ? its | SlotSet.Of(UtilityDefs.AnyPiercing) : its;
+        }
 
 
         public const string CrowbarId = "crowbar";

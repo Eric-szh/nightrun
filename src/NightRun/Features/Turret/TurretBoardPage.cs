@@ -223,7 +223,7 @@ namespace NightRun
                 var area = (RectTransform)transform;
                 Canvas canvas = GetComponentInParent<Canvas>().rootCanvas;
                 Vector2 local;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, out local);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, WindowArea.CamOf(canvas), out local);
                 at = new Vector2((local.x - area.rect.xMin) / Cell - Out, (area.rect.yMax - local.y) / Cell - Out);
                 return area.rect.Contains(local);
             }

@@ -96,6 +96,18 @@ namespace NightRun
 
 
 
+        private static void BlockDeparture(string why)
+        {
+            _challengeNote = why;
+            GearHint(why);
+            ShowBoard();
+            ProbeLog.Flush();
+        }
+
+
+
+
+
 
 
         internal static List<string> ChallengeKeysFor(LocationCard card)
@@ -162,12 +174,13 @@ namespace NightRun
                     if (o < 0 || _carried.Options[o].Held == null || _carried.Options[o].Held.Weapon == null) weapon = false;
                 }
             });
-            filled += AllyGear.Weapons();
-            if (!Challenge.LightBlocks(chal, filled, weapon)) return true;
-            _challengeNote = Loc.T("nightrun.run.challenge_light_block");
-            ProbeLog.Line("[挑战] 轻装：手上 " + filled + " 件（" + string.Join("、", names.ToArray()) + "）" + (weapon ? "" : "，有不是武器的") + "，不让出发");
-            ShowBoard();
-            ProbeLog.Flush();
+            List<GameItem> allies = AllyGear.Weapons();
+            if (!Challenge.LightBlocks(chal, filled + allies.Count, weapon)) return true;
+            ProbeLog.Line("[挑战] 轻装：手上 " + filled + " 件（" + string.Join("、", names.ToArray()) + "）" + (weapon ? "" : "，有不是武器的")
+                + (allies.Count > 0 ? "，另算武器的 " + AllyGear.Names(allies) : "") + "，不让出发");
+
+            BlockDeparture(Challenge.LightBlocks(chal, filled, weapon) ? Loc.T("nightrun.run.challenge_light_block")
+                : Loc.T("nightrun.run.challenge_light_ally", AllyGear.Names(allies)));
             return false;
         }
 
@@ -193,7 +206,7 @@ namespace NightRun
             GameItem bay = null;
             ProbeLog.Try("查带着的储藏区", () => bay = ItemPlaces.Ask(PlaceRules.StorageBay).First(g => IsStorageBay(g.identifier)));
             if (bay == null) return true;
-            GearHint(Rules.Loc.T("nightrun.board.no_storage_bay"));
+            BlockDeparture(Rules.Loc.T("nightrun.board.no_storage_bay"));
             return false;
         }
 
@@ -254,6 +267,7 @@ namespace NightRun
             ProbeLog.Try("看踩点的种子", () => ScoutBegin(card));
 
             _route = RollTrip(card, alert, challenge, _rng, false);
+            ProbeLog.Try("仇家：带没带友方", () => _route.GrudgeAllies = AllyGear.Carrying());
             ProbeLog.Try("夜里藏起临时储藏区", OverflowCrate.ApplyShown);
             TripFields.Clear(ClearAt.Depart);
             ResetAmbush("出发");

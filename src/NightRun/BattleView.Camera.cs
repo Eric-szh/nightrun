@@ -168,9 +168,7 @@ namespace NightRun
                 if (click) Home();
             }
             else _dragging = false;
-            _camMoved = _zoomAnim || by != Vector2.zero;
-            if (_camMoved) _camWorst = Mathf.Max(_camWorst, dt * 1000f);
-            _camMoved = false;
+            if (_zoomAnim || by != Vector2.zero) _camWorst = Mathf.Max(_camWorst, dt * 1000f);
             if (_pushT >= 0f) return;
             if (_zoomAnim)
             {
@@ -196,7 +194,7 @@ namespace NightRun
             float ky = (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f);
             Vector2 by = new Vector2(kx * PanKeySpeed * dt, ky * PanKeySpeed * dt), local;
             Canvas canvas = _view.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             bool inside = RectTransformUtility.ScreenPointToLocalPointInRectangle(_window, Input.mousePosition, cam, out local);
             if (Input.GetMouseButtonDown(2) && inside && RectTransformUtility.RectangleContainsScreenPoint(_window, Input.mousePosition, cam))
             {
@@ -249,7 +247,6 @@ namespace NightRun
         }
 
         private static float _camWorst;
-        private static bool _camMoved;
 
 
         private static void PanLogFlush()
@@ -278,7 +275,7 @@ namespace NightRun
             float wheel = Input.mouseScrollDelta.y;
             if (wheel == 0f || _view == null) return;
             Canvas canvas = _view.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             if (!RectTransformUtility.RectangleContainsScreenPoint(_window, Input.mousePosition, cam)) return;
             Vector2 local;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_view, Input.mousePosition, cam, out local)) return;
@@ -384,7 +381,7 @@ namespace NightRun
             _pushFrom = _scale;
             _pushHome = new Vector2(_px, _py);
             Pos me = _b.Hero.Pos;
-            _pushView = new Vector2(On(_ox + (me.X + at.X) * _cell / 2f + _cell / 2f) - _px, On(_oy + (me.Y + at.Y) * _cell / 2f + _cell / 2f) - BoardY - _py);
+            _pushView = ViewOf((me.X + at.X) / 2f, (me.Y + at.Y) / 2f);
             _pushGrid = MapAt(_pushView);
             DropAllCards();
             ShowBoxes(false);
@@ -586,9 +583,12 @@ namespace NightRun
         internal static Vector2 DevCellView(Pos c) { return ViewOf(c); }
 
 
-        private static Vector2 ViewOf(Pos c)
+        private static Vector2 ViewOf(Pos c) { return ViewOf(c.X, c.Y); }
+
+
+        private static Vector2 ViewOf(float x, float y)
         {
-            return new Vector2(On(_ox + c.X * _cell + _cell / 2f) - _px, On(_oy + c.Y * _cell + _cell / 2f) - BoardY - _py);
+            return new Vector2(On(_ox + x * _cell + _cell / 2f) - _px, On(_oy + y * _cell + _cell / 2f) - BoardY - _py);
         }
 
 

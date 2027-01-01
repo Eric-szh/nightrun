@@ -718,7 +718,7 @@ namespace NightRun
             var rt = (RectTransform)_close.transform;
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
-            Vector2 sp = RectTransformUtility.WorldToScreenPoint(CamOf(rt.GetComponentInParent<Canvas>()), (c[0] + c[2]) / 2f);
+            Vector2 sp = RectTransformUtility.WorldToScreenPoint(WindowArea.CamOf(rt.GetComponentInParent<Canvas>()), (c[0] + c[2]) / 2f);
             var hits = new List<UnityEngine.EventSystems.RaycastResult>();
             UnityEngine.EventSystems.EventSystem es = UnityEngine.EventSystems.EventSystem.current;
             if (es != null) es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = sp }, hits);
@@ -792,12 +792,6 @@ namespace NightRun
         }
         private static bool _logStack;
 
-        private static Camera CamOf(Canvas c)
-        {
-            Canvas r = c != null ? c.rootCanvas : null;
-            return r == null || r.renderMode == RenderMode.ScreenSpaceOverlay ? null : r.worldCamera;
-        }
-
 
 
 
@@ -812,7 +806,7 @@ namespace NightRun
             if (host == null || hrt == null) return;
             Canvas from = host.GetComponentInParent<Canvas>(), to = hrt.GetComponentInParent<Canvas>();
             if (from == null || to == null) return;
-            Camera fc = CamOf(from), tc = CamOf(to);
+            Camera fc = WindowArea.CamOf(from), tc = WindowArea.CamOf(to);
             Vector2 s0 = RectTransformUtility.WorldToScreenPoint(fc, host.TransformPoint(Vector3.zero));
             Vector2 s1 = RectTransformUtility.WorldToScreenPoint(fc, host.TransformPoint(new Vector3(1000f, 0f, 0f)));
             Vector2 l0, l1;
@@ -853,7 +847,7 @@ namespace NightRun
             var fallback = new Rect(0f, 0f, 1920f, 1080f);
             Canvas c = _design != null ? _design.GetComponentInParent<Canvas>() : null;
             if (c == null) return fallback;
-            Camera cam = CamOf(c);
+            Camera cam = WindowArea.CamOf(c);
             Rect px = area ?? (cam != null ? cam.pixelRect : new Rect(0f, 0f, Screen.width, Screen.height));
             Vector2 lo, hi;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_design, px.min, cam, out lo)) return fallback;

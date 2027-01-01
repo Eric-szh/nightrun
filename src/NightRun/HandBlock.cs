@@ -68,16 +68,24 @@ namespace NightRun
         }
 
 
-        internal static RectTransform CellsRow(UiButton block, float handW, int cap, int now, int add)
+        private static RectTransform KickRow(UiButton block, float handW, out float width, out float left)
         {
-            const float cell = 14f, cellStep = 18f;
-            int n = Mathf.Max(cap, now + add);
-            float width = handW - BattleView.HandWordW - 8f;
+            width = handW - BattleView.HandWordW - 8f;
             RectTransform row = Ui.Rect(block.transform, "kick", BattleView.HandWordW, BattleView.HandRowH, width, KickRowH);
             string word = Loc.T("nightrun.battle.kick_word");
             TextMeshProUGUI lab = Ui.Text(row, 0f, 0f, width, KickRowH - 2f, KickWordSize, TextAlignmentOptions.Left, block.Label.color, word);
             lab.enableWordWrapping = false;
-            float left = Mathf.Ceil(lab.GetPreferredValues(word, 1000f, 0f).x) + 8f;
+            left = Mathf.Ceil(lab.GetPreferredValues(word, 1000f, 0f).x) + 8f;
+            return row;
+        }
+
+
+        internal static RectTransform CellsRow(UiButton block, float handW, int cap, int now, int add)
+        {
+            const float cell = 14f, cellStep = 18f;
+            int n = Mathf.Max(cap, now + add);
+            float width, left;
+            RectTransform row = KickRow(block, handW, out width, out left);
             float step = Mathf.Min(cellStep, Mathf.Floor((width - left) / n)), size = Mathf.Min(cell, step - 2f);
             for (int i = 0; i < n; i++)
             {
@@ -97,12 +105,8 @@ namespace NightRun
 
         internal static RectTransform RecoilRow(UiButton block, float handW, RecoilPreview r, bool aim, out string text)
         {
-            float width = handW - BattleView.HandWordW - 8f;
-            RectTransform row = Ui.Rect(block.transform, "kick", BattleView.HandWordW, BattleView.HandRowH, width, KickRowH);
-            string word = Loc.T("nightrun.battle.kick_word");
-            TextMeshProUGUI lab = Ui.Text(row, 0f, 0f, width, KickRowH - 2f, KickWordSize, TextAlignmentOptions.Left, block.Label.color, word);
-            lab.enableWordWrapping = false;
-            float left = Mathf.Ceil(lab.GetPreferredValues(word, 1000f, 0f).x) + 8f;
+            float width, left;
+            RectTransform row = KickRow(block, handW, out width, out left);
 
             aim = aim && r.After >= 0;
             text = r.Now > 0 ? "-" + r.Now + "%" : "0%";

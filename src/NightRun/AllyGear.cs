@@ -34,7 +34,13 @@ namespace NightRun
         internal static bool EatsCells() { return Mods.HasAllyItems && Held().Exists(x => DefOf(x).Cell); }
 
 
-        internal static int Weapons() { return Mods.HasAllyItems ? Held().FindAll(x => DefOf(x).Weapon && Where(x) != PackFrom.None).Count : 0; }
+        internal static bool Carrying() { return Mods.HasAllyItems && Held().Exists(x => Where(x) != PackFrom.None); }
+
+
+        internal static List<GameItem> Weapons() { return Mods.HasAllyItems ? Held().FindAll(x => DefOf(x).Weapon && Where(x) != PackFrom.None) : new List<GameItem>(); }
+
+
+        internal static string Names(List<GameItem> items) { return string.Join(Rules.Loc.T("nightrun.elite.sep"), items.ConvertAll(x => x.name).ToArray()); }
 
 
         private static AllyPack PackOf(GameItem item) { return RunSession.Current != null && RunSession.PackBag != null ? AllyPacksState.Of(RunSession.PackBag, item.uniqueId) : null; }

@@ -161,7 +161,7 @@ namespace NightRun
                     b.AddLine(Loc.T("nightrun.tip.gun_unsupported"));
                 }
                 else if (id == Abilities.RiotShieldId) RiotShieldTip(b, cfg);
-                else if (id == "wire" || id == "wire_spool")
+                else if (MaterialId(item) == "wire")
                 {
                     b.AddEmptyLine(4);
                     b.AddLine(Loc.T("nightrun.tip.wire_head"));
@@ -215,7 +215,10 @@ namespace NightRun
                     AmmoKind k = AmmoKeys.Kind(ammoKeyTip);
                     b.AddEmptyLine(4);
 
-                    b.AddLine(Loc.T("nightrun.tip.ammo_head", AmmoKeys.Name(k), PerItemOf(item)));
+
+                    int per = PerItemOf(item), left, max, rounds = AmmoRounds(item);
+                    bool uneven = RoundsLeft(item, out left, out max) && max != per && rounds < per;
+                    b.AddLine(Loc.T(uneven ? "nightrun.tip.ammo_left" : "nightrun.tip.ammo_head", AmmoKeys.Name(k), per, rounds));
                     if (k == AmmoKind.Piercing)
                     {
                         TipLine(b, Loc.T("nightrun.tip.ammo_piercing", ArmorDefs.PierceOfAmmo(AmmoKeys.Caliber(ammoKeyTip), cfg)));
@@ -223,10 +226,15 @@ namespace NightRun
 
                         if (UtilityDefs.Fx(PassiveOfItem(item)).Pierce)
                         {
-                            TipLine(b, Loc.T("nightrun.skill.tip_pierce_slot"));
-                            TipNote(b, Loc.T("nightrun.skill.tip_pierce_how", cfg.PierceCells, cfg.PierceHitPenalty));
+                            UtilityDef its = SlotDefOf(item);
+                            bool told = its.Source != ModApi.Id && its.Fx.Pierce;
+                            if (!told)
+                            {
+                                TipLine(b, Loc.T("nightrun.skill.tip_pierce_slot"));
+                                TipNote(b, Loc.T("nightrun.skill.tip_pierce_how", cfg.PierceCells, cfg.PierceHitPenalty));
+                            }
                             TipNote(b, Loc.T("nightrun.skill.tip_pierce_stock"));
-                            StackNote(b, false);
+                            if (!told) StackNote(b, false);
                         }
                     }
                     else if (k == AmmoKind.NonLethal)
@@ -292,6 +300,9 @@ namespace NightRun
             else TipLine(b, Loc.T("nightrun.cartel.item_ok"));
         }
 
+
+        internal static string AlertTip(int source, int amount) { Battle now = RunSession.Current; return now != null ? now.AlertRateShown(source, amount) : amount.ToString(); }
+
         internal static void TipNote(TipSink b, string text, bool keep = false) { b.AddLine("　" + text, color: RenderHandler.ColorPalette.Gray, keep: keep); }
 
 
@@ -306,7 +317,7 @@ namespace NightRun
             b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
             TipLine(b, ModText.Of(d.Source, new AllyText(d.DescKey, d.NumsNow(cfg))));
             StackNote(b, false);
-            TipNote(b, Loc.T("nightrun.tip.panel_source", ModText.SourceName(d.Source)));
+            TipNote(b, ModText.FromLine(d.Source));
         }
 
 
@@ -539,7 +550,7 @@ namespace NightRun
                         TipLine(b, ThrowCostText(ItemKind.Smoke, cfg));
                         TipLine(b, Loc.TN("nightrun.tip.smoke_rounds", cfg.SmokeRounds, cfg.SmokeRounds));
                         TipNote(b, Loc.T("nightrun.tip.smoke_note"));
-                        TipNote(b, Loc.T("nightrun.tip.smoke_seen", cfg.SmokeSeenLo, cfg.SmokeSeenHi));
+                        TipNote(b, Loc.T("nightrun.tip.smoke_seen", AlertTip(AlertSource.Smoke, cfg.SmokeSeenLo), AlertTip(AlertSource.Smoke, cfg.SmokeSeenHi)));
                         break;
                     case ItemKind.Popper:
                         b.AddLine(Loc.T("nightrun.tip.popper_head"));
@@ -554,7 +565,7 @@ namespace NightRun
                         TipLine(b, ThrowCostText(ItemKind.EmptyGift, cfg));
                         TipLine(b, Loc.T("nightrun.tip.gift_who"));
                         TipLine(b, Loc.T("nightrun.tip.gift_open", cfg.GiftStay));
-                        TipNote(b, Loc.T("nightrun.tip.casing_alert", Battle.CasingAlertMin, Battle.CasingAlertMax));
+                        TipNote(b, Loc.T("nightrun.tip.casing_alert", AlertTip(AlertSource.Gift, Battle.CasingAlertMin), AlertTip(AlertSource.Gift, Battle.CasingAlertMax)));
                         break;
                     case ItemKind.CandyCane:
                         b.AddLine(Loc.T("nightrun.tip.cane_head"));
@@ -569,7 +580,7 @@ namespace NightRun
                         b.AddLine(Loc.T("nightrun.tip.junk_head"));
                         TipLine(b, ThrowCostText(ItemKind.Junk, cfg));
                         TipLine(b, Loc.T("nightrun.tip.junk_who", cfg.JunkHearRadius));
-                        TipNote(b, Loc.T("nightrun.tip.junk_alert", cfg.JunkAlertLo, cfg.JunkAlertHi));
+                        TipNote(b, Loc.T("nightrun.tip.junk_alert", AlertTip(AlertSource.Junk, cfg.JunkAlertLo), AlertTip(AlertSource.Junk, cfg.JunkAlertHi)));
                         break;
 
                     case ItemKind.Food: Provisions.FoodTip(b, item, cfg); break;
@@ -723,7 +734,7 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.skill.tip_laser_toy_head"));
                 TipLine(b, Loc.T("nightrun.skill.tip_laser_toy", cfg.LaserCost, cfg.LaserStamina));
                 TipLine(b, Loc.T("nightrun.skill.tip_laser_toy_how", cfg.LaserRange));
-                TipNote(b, Loc.T("nightrun.skill.tip_laser_toy_alert", cfg.LaserAlert));
+                TipNote(b, Loc.T("nightrun.skill.tip_laser_toy_alert", AlertTip(AlertSource.Laser, cfg.LaserAlert)));
             }
 
             else if (id == Abilities.CasingId || IsLureCasing(item))
@@ -734,7 +745,7 @@ namespace NightRun
                 TipLine(b, ThrowCostText(ItemKind.Casing, cfg));
                 TipLine(b, Loc.T("nightrun.tip.junk_who", cfg.CasingHearRadius));
                 TipNote(b, Loc.TN("nightrun.tip.casing_uses", h, h));
-                TipNote(b, Loc.T("nightrun.tip.casing_alert", Battle.CasingAlertMin, Battle.CasingAlertMax));
+                TipNote(b, Loc.T("nightrun.tip.casing_alert", AlertTip(AlertSource.Casing, Battle.CasingAlertMin), AlertTip(AlertSource.Casing, Battle.CasingAlertMax)));
             }
             else if (id == Festival.GiftId)
             {
@@ -772,9 +783,9 @@ namespace NightRun
                 else
                 {
 
-                    if (hf.Hit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_hit", Signed(hf.Hit)));
-                    if (hf.PainPct != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_pain", Signed(hf.PainPct)));
-                    if (hf.GunHit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_gunhit", Signed(hf.GunHit)));
+                    if (hf.Hit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_hit", Ui.Signed(hf.Hit)));
+                    if (hf.PainPct != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_pain", Ui.Signed(hf.PainPct)));
+                    if (hf.GunHit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_gunhit", Ui.Signed(hf.GunHit)));
                     if (hf.FocusStep > 0)
                     {
                         TipLine(b, Loc.T("nightrun.skill.tip_hand_focus", hf.FocusStep, hf.FocusCrit));

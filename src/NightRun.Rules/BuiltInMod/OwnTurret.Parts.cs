@@ -81,7 +81,7 @@ namespace NightRunBuiltIn
         {
             return new[]
             {
-                Weapon(GunId, "gun", 2, 1, 180, 2, "WEAPON", ctx => Shoot(ctx, N(ctx)), new[] { Up("gun_damage", 3, 10, "gun_part", 2), Up("gun_pierce", 2, 1, "metal_ingot", 3), Up("gun_steady", 2, 25, "kotton_fabric", 2), Up("gun_suppress", 1, 1, "rare", 1, "system_module_overclock", 3) },
+                Weapon(GunId, "gun", 2, 1, 180, 2, "WEAPON", Press, new[] { Up("gun_damage", 3, 10, "gun_part", 2), Up("gun_pierce", 2, 1, "metal_ingot", 3), Up("gun_steady", 2, 25, "kotton_fabric", 2), Up("gun_suppress", 1, 1, "rare", 1, "system_module_overclock", 3) },
                     BoostShots, new[] { AtAp, AtShots, AtDamage, -GunReach },
                     "button", Face("gun", "turretgun", (key, n) => new object[] { key, n[AtShots], n[AtDamage], GunReach }, "pick", "unit"),
                     "data", (Func<Row, object>)(at =>
@@ -205,13 +205,21 @@ namespace NightRunBuiltIn
 
 
 
-        private static bool Shoot(Row ctx, int[] n, params object[] more)
+        private static Row Shoot(Row ctx, int[] n, params object[] more)
         {
             bool pierce = n[AtPierce] > 0 && Armored(ctx);
             var a = new List<object> { "target", ctx["target"], "shots", n[AtShots], "damage", n[AtDamage], "caliber", pierce ? n[AtPierce] : GunCaliber, "ammo", pierce ? "piercing" : "standard",
                 "gun_class", "smg", "range", GunReach, "recoil", n[pierce ? AtPierceRecoil : AtRecoil], "suppress", n[AtSuppress] > 0, "noise", WholeRoom };
             a.AddRange(more);
-            return (bool)Do(ctx, "strike", a.ToArray())["ok"];
+            return Do(ctx, "strike", a.ToArray());
+        }
+
+
+        private static object Press(Row ctx)
+        {
+            Row got = Shoot(ctx, N(ctx));
+            if (!(bool)got["ok"] && (string)got["why"] == "sight") Do(ctx, "refuse", "why", "nightrun.turret.hidden");
+            return got["ok"];
         }
 
 

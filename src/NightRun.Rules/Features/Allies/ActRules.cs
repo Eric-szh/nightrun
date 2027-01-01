@@ -455,6 +455,7 @@ namespace NightRun.Rules
             f.Effects.AddRange(sim.Rehearsal.Effects);
             f.Chancy = sim.Rehearsal.Chancy;
             foreach (RehearsedAttack x in sim.Rehearsed) if (x.ById == a.ActorId) f.Hits.AddRange(x.Hits);
+            foreach (KeyValuePair<int, double> kv in sim.Rehearsal.Ghosts.PelletLost) f.PelletLost[kv.Key] = kv.Value;
             f.Alert = b.PreviewParts(sim.Rehearsal.AlertParts());
             return f;
         }

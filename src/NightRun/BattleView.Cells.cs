@@ -12,7 +12,12 @@ namespace NightRun
     internal static partial class BattleView
     {
 
-        internal static int SpareCells(List<CellCharge> cells) { return cells == null ? 0 : cells.Count; }
+        internal static int SpareCells(HeldItem held, List<CellCharge> cells)
+        {
+            int n = 0;
+            if (cells != null) foreach (CellCharge c in cells) if (EnergyCells.UsesFor(c, held) > 0) n++;
+            return n;
+        }
 
 
 
@@ -23,13 +28,9 @@ namespace NightRun
             string type = CellShort(held.Cap > 0 ? held.CellType : -1);
 
             if (held.Weapon != null && held.Weapon.Zap != ZapKind.None)
-            {
-                int spare = 0;
-                if (cells != null) foreach (CellCharge c in cells) if (EnergyCells.UsesFor(c, held) > 0) spare++;
-                return Loc.T("nightrun.battle.hand_zap", name, held.Loaded, held.Capacity, type, spare);
-            }
-            return HeldItem.ServiceOf(held) == ServiceKind.ClearJam ? Loc.T("nightrun.battle.hand_gun_cell_jammed", name, held.Loaded, held.Capacity, type, SpareCells(cells))
-                               : Loc.T("nightrun.battle.hand_gun_cell", name, held.Loaded, held.Capacity, type, SpareCells(cells));
+                return Loc.T("nightrun.battle.hand_zap", name, held.Loaded, held.Capacity, type, SpareCells(held, cells));
+            return HeldItem.ServiceOf(held) == ServiceKind.ClearJam ? Loc.T("nightrun.battle.hand_gun_cell_jammed", name, held.Loaded, held.Capacity, type, SpareCells(held, cells))
+                               : Loc.T("nightrun.battle.hand_gun_cell", name, held.Loaded, held.Capacity, type, SpareCells(held, cells));
         }
 
 
@@ -113,14 +114,28 @@ namespace NightRun
         }
 
 
+        internal static string CellRowLabel(HeldItem held, List<CellCharge> cells, int type)
+        {
+            return Loc.T("nightrun.battle.ammo_row_label", GameBridge.CellName(type), EnergyCells.CountUsable(cells, type, held));
+        }
+
+
+        internal static string CellBlocked(HeldItem held, List<CellCharge> cells, int type)
+        {
+            if (EnergyCells.CountUsable(cells, type, held) <= 0) return Loc.T("nightrun.battle.no_ammo_kind", GameBridge.CellName(type));
+            if (held.CellType == type && held.Full) return Loc.T("nightrun.battle.cell_already", GameBridge.CellName(type));
+            return null;
+        }
+
+
         private static string CellRowWhy(int hand, int type)
         {
             HeldItem held = GunOf(hand);
             if (held == null) return Loc.T("nightrun.battle.no_gun_in_hand");
             string why;
             if (CanDo(BattleAction.ReloadCell(hand, type), out why)) return null;
-            if (EnergyCells.CountUsable(_b.MyCells, type, held) <= 0) return Loc.T("nightrun.battle.no_ammo_kind", GameBridge.CellName(type));
-            if (held.CellType == type && held.Full) return Loc.T("nightrun.battle.cell_already", GameBridge.CellName(type));
+            string blocked = CellBlocked(held, _b.MyCells, type);
+            if (blocked != null) return blocked;
             int cost = _b.ReloadCostOf(held.Weapon);
             return WhyText.Say(WhySay.ReloadRow, why, cost, (Func<int>)(() => _b.MyApLack(cost))) ?? Loc.T("nightrun.battle.reload_fail");
         }
@@ -152,7 +167,7 @@ namespace NightRun
                 Func<string> tip = () => CellRowTip(hand, type);
                 rows.Add(new AmmoMenuRow
                 {
-                    Label = Loc.T("nightrun.battle.ammo_row_label", GameBridge.CellName(type), EnergyCells.CountUsable(_b.MyCells, type, held)),
+                    Label = CellRowLabel(held, _b.MyCells, type),
                     Usable = CellRowWhy(hand, type) == null,
                     OnClick = () => PickCellType(hand, type),
                     Tip = tip,
@@ -179,7 +194,7 @@ namespace NightRun
                 if (held == null || held.Weapon == null || !held.Weapon.EatsCells) return "";
                 var parts = new List<string>();
                 foreach (int t in CellTypesListed(held, _b.MyCells))
-                    parts.Add(GameBridge.CellName(t) + " ×" + EnergyCells.CountOf(_b.MyCells, t) + (CellRowWhy(_ammoMenuHand, t) == null ? " 亮" : " 暗"));
+                    parts.Add(CellRowLabel(held, _b.MyCells, t) + (CellRowWhy(_ammoMenuHand, t) == null ? " 亮" : " 暗"));
                 return string.Join("，", parts.ToArray());
             }
         }

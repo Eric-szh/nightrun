@@ -153,9 +153,9 @@ namespace NightRun.Rules
                 case ActionType.Retaliate: return new SkillCost { Ap = Cfg.RetaliateCost, Stamina = Cfg.RetaliateStamina };
                 case ActionType.Dazzle: return new SkillCost { Ap = Cfg.DazzleCost, Stamina = Cfg.DazzleStamina };
                 case ActionType.Laser: return new SkillCost { Ap = Cfg.LaserCost, Stamina = Cfg.LaserStamina };
-                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(by), Stamina = Cfg.VolleyStamina + ShotStamina(by, 0) + ShotStamina(by, 1) };
+                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(by), Stamina = Cfg.VolleyStamina + SkillUsesState.Extra(Cfg, by, t) + ShotStamina(by, 0) + ShotStamina(by, 1) };
                 case ActionType.TwinStrike: return new SkillCost { Ap = DualAp(by), Stamina = Cfg.TwinStrikeStamina };
-                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(by), Stamina = Cfg.CqbStamina + CqbShotStamina(by) };
+                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(by), Stamina = Cfg.CqbStamina + SkillUsesState.Extra(Cfg, by, t) + CqbShotStamina(by) };
                 case ActionType.Pry: return new SkillCost { Ap = Cfg.PryCost, Stamina = Cfg.PryStamina };
                 case ActionType.HandShot: return new SkillCost { Ap = Cfg.HandShotCost };
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
@@ -187,7 +187,8 @@ namespace NightRun.Rules
         private int CqbAp(Unit by)
         {
             int gun, blade;
-            return Math.Max(1, Cfg.CqbBaseAp - (CqbHands(by, out gun, out blade) ? CheapSkillIn(by, gun) : 0));
+            if (!CqbHands(by, out gun, out blade)) return Cfg.CqbBaseAp;
+            return Math.Max(1, Cfg.CqbBaseAp - CheapSkillIn(by, gun));
         }
 
 
@@ -259,24 +260,20 @@ namespace NightRun.Rules
 
         public ShotPreview PreviewVolley(int hand, Unit target, Unit after)
         {
-            if (after == null) return PreviewWith(ActionType.Volley, hand, target, Cfg.VolleyHitPenalty, 0);
+            if (after == null) return PreviewWith(ActionType.Volley, hand, target, Cfg.VolleyHitPenalty);
             ShotPreview v = default(ShotPreview);
             AttackResolver.AfterFirst(this, Player, 1 - hand, after, () => v = PreviewVolley(hand, target, null));
             return v;
         }
 
 
-        public ShotPreview PreviewCqbShot(int gunHand, Unit target, bool knifeHit)
-        {
-            return PreviewWith(ActionType.Cqb, gunHand, target, 0, knifeHit ? Cfg.CqbShotBonus : 0);
-        }
+        public ShotPreview PreviewCqbShot(int gunHand, Unit target) { return PreviewWith(ActionType.Cqb, gunHand, target, 0); }
 
-        private ShotPreview PreviewWith(ActionType t, int hand, Unit target, int penalty, int bonus)
+        private ShotPreview PreviewWith(ActionType t, int hand, Unit target, int penalty)
         {
-            ShotPreview v = GunCard(NextHit(Player, CostOf(t).Ap), hand, target, penalty - bonus);
+            ShotPreview v = GunCard(NextHit(Player, CostOf(t).Ap), hand, target, penalty);
             if (v.Shotgun) return v;
             v.VolleyPenalty = penalty;
-            v.CqbBonus = bonus;
             return v;
         }
 

@@ -136,6 +136,7 @@ namespace NightRun
                 foreach (HandOption o in guns) if (o != null && ItemPlaces.Is(ask, o.Item)) here.Add(o.Item.uniqueId.ToString());
                 state = (here.Count == 0 ? "" : (carriedOnly ? GameBridge.CountCarriedGunParts() : GameBridge.CountGunParts()).ToString()) + "/" + string.Join(",", here.ToArray());
                 if (where == "结算窗口") state += "/" + OnBody();
+                if (where == "路线图") state += "/" + GainNow(OnBody()).Total + "/" + string.Join(",", WornArmor().ConvertAll(a => a.Key + a.Value).ToArray());
             });
             return state;
         }
@@ -365,8 +366,8 @@ namespace NightRun
             BodyWorth body = OnBody();
             TripGain gain = GainNow(body);
             var result = new SumBlock(Loc.T("nightrun.run.sum_result")) { Dense = true };
-            result.Items.Add(SummaryDraw.Banner(_location != null ? Art.Get(_location.Picture) : null, Loc.T("nightrun.run.sum_gain"), Signed(gain.Total), Loc.T("nightrun.run.sum_credits"),
-                gain.Total > 0 ? Ui.Good : gain.Total < 0 ? Ui.Bad : Ui.Dim, down));
+            result.Items.Add(SummaryDraw.Banner(_location != null ? Art.Get(_location.Picture) : null, Loc.T("nightrun.run.sum_gain"), Ui.Signed(gain.Total), Loc.T("nightrun.run.sum_credits"),
+                Ui.GainColor(gain.Total), down));
 
 
             if (down ? !_trip.Insured || end.Loot > 0 : end.AbandonLost >= 0)
@@ -376,7 +377,7 @@ namespace NightRun
             }
             if (!down || gain.Haul > 0) MoneyRow(result, "nightrun.run.sum_haul", gain.Haul);
             if (down && _trip.Insured) result.Row(Loc.T("nightrun.run.sum_carried"), Loc.T("nightrun.run.sum_intact"), Ui.Good);
-            else if (down) result.Row(Loc.T("nightrun.run.sum_carried"), gain.Lost > 0 ? Loc.T("nightrun.run.sum_carried_lost_v", end.LostGear, Signed(-gain.Lost)) : Loc.T("nightrun.run.sum_carried_lost", end.LostGear), Ui.Bad);
+            else if (down) result.Row(Loc.T("nightrun.run.sum_carried"), gain.Lost > 0 ? Loc.T("nightrun.run.sum_carried_lost_v", end.LostGear, Ui.Signed(-gain.Lost)) : Loc.T("nightrun.run.sum_carried_lost", end.LostGear), Ui.Bad);
             if (gain.Used > 0) MoneyRow(result, "nightrun.run.sum_used", -gain.Used);
             if (gain.Fee > 0) MoneyRow(result, "nightrun.run.sum_fee", -gain.Fee);
             if (gain.Bounty > 0) MoneyRow(result, "nightrun.run.sum_bounty", gain.Bounty);
@@ -406,7 +407,7 @@ namespace NightRun
             return result;
         }
 
-        private static void MoneyRow(SumBlock b, string key, long v) { b.Row(Loc.T(key), Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim); }
+        private static void MoneyRow(SumBlock b, string key, long v) { b.Row(Loc.T(key), Ui.Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim); }
 
 
         private static SumBlock WoundBlock(EndResult end)

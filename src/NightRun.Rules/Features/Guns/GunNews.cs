@@ -111,13 +111,13 @@ namespace NightRun.Rules
     }
 
 
-    internal sealed class HurtNews : MomentNews
+    internal class HurtNews : MomentNews
     {
         private readonly HitSource _from;
         private readonly int _hp;
         private readonly bool _extra;
 
-        private HurtNews(in HitSource from, int hp, WeaponSpec w, bool extra) { _from = from; _hp = hp; _extra = extra; Gun = GunRef.Of(w); }
+        protected HurtNews(in HitSource from, int hp, WeaponSpec w, Battle b) { _from = from; _hp = hp; _extra = b.Running.Inside(b.Moments.Fired); Gun = GunRef.Of(w); }
 
         internal override void Write(Row d, ModBook book, string source)
         {
@@ -130,7 +130,53 @@ namespace NightRun.Rules
 
         internal static void Tell(Battle b, Unit t, int hp, in HitSource from, WeaponSpec w)
         {
-            if (hp > 0 && b.Moments.Hurt.Steps.Length > 0) b.Moments.Hurt.Run(new BattleCtx(b, t) { News = new HurtNews(from, hp, w, b.Running.Inside(b.Moments.Fired)) });
+            if (hp > 0 && b.Moments.Hurt.Steps.Length > 0) b.Moments.Hurt.Run(new BattleCtx(b, t) { News = new HurtNews(from, hp, w, b) });
+        }
+    }
+
+
+    internal sealed class StruckNews : HurtNews
+    {
+        private readonly bool _crit;
+
+        private readonly int _absorbed;
+
+        private StruckNews(int hp, Blow h, Battle b) : base(h.Cause, hp, h.Weapon, b) { _crit = h.Crit != 100; _absorbed = h.Absorbed; }
+
+        internal override void Write(Row d, ModBook book, string source)
+        {
+            base.Write(d, book, source);
+            d["crit"] = _crit;
+            d["absorbed"] = _absorbed;
+        }
+
+        internal static void Tell(Battle b, Unit t, int hp, Blow h)
+        {
+            if (b.Moments.Struck.Steps.Length > 0) b.Moments.Struck.Run(new BattleCtx(b, t) { News = new StruckNews(hp, h, b) });
+        }
+    }
+
+
+    internal sealed class DodgedNews : MomentNews
+    {
+        internal readonly Unit Who;
+        private readonly Unit _by;
+        private readonly HitFrom _way;
+        internal int Times;
+
+        internal DodgedNews(Unit who, Unit by, HitFrom way) { Who = who; _by = by; _way = way; }
+
+        internal override void Write(Row d, ModBook book, string source)
+        {
+            d["by"] = ModFacts.Person(book, source, _by);
+            d["way"] = ModStats.Snake(_way.ToString());
+            d["times"] = Times;
+        }
+
+
+        internal static void Tell(Battle b, List<DodgedNews> all)
+        {
+            foreach (DodgedNews n in all) b.Moments.Dodged.Run(new BattleCtx(b, n.Who) { News = n });
         }
     }
 }

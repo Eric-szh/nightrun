@@ -44,11 +44,8 @@ namespace NightRun
 
 
 
-
     internal sealed class RouteHand
     {
-        public string Name;
-        public string Line1, Line2;
         public string BlockText;
         public HeldItem Held;
         public bool Blocked;
@@ -56,7 +53,6 @@ namespace NightRun
         public Action OnRight;
         public RouteBtn Reload, Ammo;
         public RouteBtn Mode;
-        public string LeftKey { get { return Name + "~" + Line1 + "~" + Line2; } }
         public string SideKey { get { return BlockText + "~" + Blocked + "~" + Tip + "~" + (OnRight != null) + "~" + (Reload != null ? Reload.Key : "") + "~" + (Ammo != null ? Ammo.Key : "") + "~" + (Mode != null ? Mode.Key : ""); } }
     }
 
@@ -87,6 +83,8 @@ namespace NightRun
         public int Hp, MaxHp;
         public Sprite Picture;
         public int Done;
+        public long Gain;
+        public List<KeyValuePair<string, string>> Armor = new List<KeyValuePair<string, string>>();
 
         public Action<RectTransform, float, float, float> DrawMap;
         public string PanelTitle;
@@ -119,7 +117,6 @@ namespace NightRun
 
 
 
-
     internal static class RouteView
     {
 
@@ -131,7 +128,6 @@ namespace NightRun
 
         private const float NotifyBottom = 112f;
         private const float InfoW = SideCol.W, InfoH = SideCol.H;
-        private const float HandH = 52f;
 
         private const float PicMinH = 200f;
 
@@ -322,7 +318,8 @@ namespace NightRun
 
         private static string StatusKey(RouteSpec s)
         {
-            return (s.Picture != null ? s.Picture.GetInstanceID() : 0) + "|" + s.Hp + "|" + s.MaxHp + "|" + (s.Hands[0] != null ? s.Hands[0].LeftKey : "") + "|" + (s.Hands[1] != null ? s.Hands[1].LeftKey : "")
+            return (s.Picture != null ? s.Picture.GetInstanceID() : 0) + "|" + s.Hp + "|" + s.MaxHp
+                + "|" + s.Gain + "|" + string.Join(",", s.Armor.ConvertAll(a => a.Key + a.Value).ToArray())
                 + "|" + s.InsuredOn + "|" + s.Done + "|" + s.Hint + "|" + (s.Care != null ? s.Care.Key + "|" + _carePage : "");
         }
 
@@ -433,6 +430,7 @@ namespace NightRun
 
         private const float MapBand = 60f;
         private static float _statusBottom, _routeBottom, _secBottom;
+        private const float GainH = 44f;
         private static int _rows;
 
         private static void BuildStatus(RectTransform win, RouteSpec spec, float winH)
@@ -449,9 +447,7 @@ namespace NightRun
 
 
 
-            float rowsH = 3f * (Ui.RowH + Ui.RowGap);
-            for (int i = 0; i < 2; i++)
-                if (spec.Hands[i] != null) rowsH += (!string.IsNullOrEmpty(spec.Hands[i].Line2) ? HandH : Ui.RowH) + Ui.RowGap;
+            float rowsH = GainH + (3 + spec.Armor.Count) * (Ui.RowH + Ui.RowGap);
             if (!string.IsNullOrEmpty(spec.Hint)) rowsH += 2f + Ui.NoteH(spec.Hint, rowW - 8f, 14f);
             float secBottom0 = top + secH;
             float picH = Mathf.Clamp(Mathf.Floor((secBottom0 - 4f - rowsH - 8f - y) / 2f) * 2f, PicMinH, PicH);
@@ -480,6 +476,10 @@ namespace NightRun
             }
             _devPicH = picH;
             Ui.Section(win, StatX, top, StatW, statusH, Loc.T("nightrun.route.status"));
+
+            Ui.Text(win, x0 + 8f, y, rowW - 16f, GainH - 6f, 20f, TextAlignmentOptions.Left, Ui.White, Loc.T("nightrun.run.sum_gain"));
+            Ui.Text(win, x0 + 8f, y, rowW - 16f, GainH - 6f, 32f, TextAlignmentOptions.Right, Ui.GainColor(spec.Gain), Ui.Signed(spec.Gain) + " " + Loc.T("nightrun.run.sum_credits"));
+            y += GainH;
             if (spec.Picture != null && picH > 0f)
             {
                 if (picH >= PicH - 0.5f)
@@ -501,27 +501,7 @@ namespace NightRun
             BattleView.SetBar(hp, spec.Hp, spec.Hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : spec.Hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
             Ui.Text(win, x0 + rowW - 12f - numW, y, numW, Ui.RowH, Ui.RowSize, TextAlignmentOptions.Right, Ui.White, spec.Hp + "/" + spec.MaxHp).enableWordWrapping = false;
             y += Ui.RowH + Ui.RowGap; row++;
-
-            for (int i = 0; i < 2; i++)
-            {
-                RouteHand rh = spec.Hands[i];
-                if (rh == null) continue;
-                bool two = !string.IsNullOrEmpty(rh.Line2);
-                float rowH = two ? HandH : Ui.RowH;
-                Ui.RowBg(win, x0, y, rowW, row, rowH);
-                float vx = x0 + 70f, vw = rowW - 70f - 12f;
-                Ui.Text(win, x0 + 12f, y, 60f, Ui.RowH, Ui.RowSize, TextAlignmentOptions.Left, Ui.White, rh.Name ?? "").enableWordWrapping = false;
-                TextMeshProUGUI l1 = Ui.Text(win, vx, two ? y + 2f : y, vw, two ? 26f : Ui.RowH, Ui.RowSize, TextAlignmentOptions.Right, Ui.White, rh.Line1);
-                l1.enableWordWrapping = false;
-                l1.enableAutoSizing = true; l1.fontSizeMin = 12f; l1.fontSizeMax = Ui.RowSize;
-                if (!string.IsNullOrEmpty(rh.Line2))
-                {
-                    TextMeshProUGUI l2 = Ui.Text(win, vx - 40f, y + 27f, vw + 40f, 22f, 14f, TextAlignmentOptions.Right, Ui.Dim, rh.Line2);
-                    l2.enableWordWrapping = false;
-                    l2.enableAutoSizing = true; l2.fontSizeMin = 11f; l2.fontSizeMax = 14f;
-                }
-                y += rowH + Ui.RowGap; row++;
-            }
+            foreach (KeyValuePair<string, string> a in spec.Armor) y = Ui.Row(win, x0, y, rowW, row++, a.Key, Loc.T("nightrun.route.armor_value", a.Value));
             y = Ui.Row(win, x0, y, rowW, row++, Loc.T("nightrun.route.insured_row"), spec.InsuredOn ? Loc.T("nightrun.route.insured_yes") : Loc.T("nightrun.route.insured_no"), spec.InsuredOn ? Ui.Good : Ui.Dim);
             y = Ui.Row(win, x0, y, rowW, row++, Loc.T("nightrun.route.done_row"), Loc.T("nightrun.route.done_value", spec.Done));
             if (!string.IsNullOrEmpty(spec.Hint)) y = Ui.Note(win, x0 + 4f, y + 2f, rowW - 8f, spec.Hint, Ui.Warn);

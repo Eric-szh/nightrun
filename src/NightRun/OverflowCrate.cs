@@ -208,7 +208,7 @@ namespace NightRun
             RectTransform r = _window.rectTransform, parent = r != null ? r.parent as RectTransform : null;
             if (parent == null) return;
             float ax, ay, aw, ah;
-            if (!WindowArea.Of(r, out ax, out ay, out aw, out ah)) { ax = 0f; ay = 0f; aw = parent.rect.width; ah = parent.rect.height; }
+            WindowArea.OfOrParent(r, parent, out ax, out ay, out aw, out ah);
 
             if (aw <= 1f)
             {

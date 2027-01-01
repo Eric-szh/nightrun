@@ -45,7 +45,7 @@ namespace NightRun
         }
 
         private static HudBlock _hudTask, _hudLife, _hudLeft, _hudSquad, _hudMid, _hudRight;
-        private static IEnumerable<HudBlock> HudBlocks() { return new[] { _hudTask, _hudLife, _hudLeft, _hudSquad, _hudMid, _hudRight }; }
+        private static IEnumerable<HudBlock> HudBlocks() { return new[] { _hudTask, _hudLife, _hudLeft, _hudSquad, _hudMid, _hudRight, _hudFoes }; }
 
         private static HudBlock NewBlock(RectTransform parent, string name, bool inBar, out RectTransform root)
         {
@@ -394,7 +394,7 @@ namespace NightRun
             _sayShown = text ?? "";
             Clear(_sayRoot);
             _sayRoot.anchoredPosition = Vector2.zero;
-            if (_sayShown.Length == 0) return;
+            if (_sayShown.Length == 0) { DrawFoeStrip(); return; }
             const float max = 700f, size = 17f;
             TextMeshProUGUI t = Ui.Text(_sayRoot, 0f, 0f, max, 200f, size, TextAlignmentOptions.Center, Ui.Warn, _sayShown);
             t.enableWordWrapping = true;
@@ -412,6 +412,8 @@ namespace NightRun
             t.transform.SetAsLastSibling();
             float lift = _bar != null ? _bar.Lift : 0f;
             _sayRoot.anchoredPosition = new Vector2(Dodge(new Rect(x, y - lift, w, h)) - x, 0f);
+            _sayTop = y;
+            DrawFoeStrip();
         }
 
 
@@ -442,7 +444,7 @@ namespace NightRun
         private static void FadeTick()
         {
             Canvas canvas = _hudRoot.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             Vector2 local;
             bool over = RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRoot, Input.mousePosition, cam, out local);
             Vector2 mouse = new Vector2(local.x, -local.y);

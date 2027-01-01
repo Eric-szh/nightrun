@@ -23,6 +23,9 @@ namespace NightRun
         public static readonly Color Panel = new Color(0.192f, 0.165f, 0.227f);
         public static readonly Color PanelLight = new Color(0.262f, 0.231f, 0.310f);
         public static readonly Color PanelDark = new Color(0.137f, 0.118f, 0.165f);
+
+        public static string Signed(long v) { return v > 0 ? "+" + v : v.ToString(); }
+        public static Color GainColor(long v) { return v > 0 ? Good : v < 0 ? Bad : Dim; }
         public static readonly Color Cyan = new Color(0.541f, 0.749f, 0.733f);
         public static readonly Color CyanDim = new Color(0.30f, 0.37f, 0.40f);
         public static readonly Color Accent = new Color(0.86f, 0.52f, 0.30f);
@@ -47,6 +50,8 @@ namespace NightRun
         public static readonly Color SecBg = C(42, 34, 53);
         public static readonly Color SecHead = C(58, 51, 67);
         public static readonly Color RowAlt = C(46, 41, 58);
+
+        public static Color Rgb(int v) { return new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f, 1f); }
         public static readonly Color White = C(225, 222, 230);
         public static readonly Color MapBg = C(41, 35, 52);
         public static readonly Color[] MapStripesFaint = { C(44, 36, 56), C(44, 36, 56), C(44, 36, 56) };
@@ -608,12 +613,13 @@ namespace NightRun
 
 
         public static float Card(Transform parent, float x, float y, float w, float h, string title, bool selected, bool dim = false,
-            float headH = CardHeadH, float size = 15f, float edge = 2f, Color? body = null, Color? head = null)
+            float headH = CardHeadH, float size = 15f, float edge = 2f, Color? body = null, Color? head = null, Color? ink = null)
         {
             Box(parent, x, y, w, h, body ?? CardBody);
             Box(parent, x + edge, y + edge, w - 2f * edge, headH - edge, head ?? CardHead);
             TextMeshProUGUI t = Text(parent, x + 4f, y + edge, w - 8f, headH - edge, size, TextAlignmentOptions.Center,
-                selected ? Cyan : dim ? Dim : White, title ?? "");
+                ink ?? (selected ? Cyan : dim ? Dim : White), title ?? "");
+            if (ink.HasValue) t.fontStyle = FontStyles.Bold;
             t.enableWordWrapping = false;
             t.enableAutoSizing = true; t.fontSizeMin = Mathf.Min(10f, size); t.fontSizeMax = size;
             Frame(parent, x, y, w, h, edge, selected ? Cyan : CardEdge);

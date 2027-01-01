@@ -179,7 +179,7 @@ namespace NightRun.Rules
 
         internal static bool Reaches(Battle b, Unit u, Unit t)
         {
-            return Battle.GunHasRounds(u) ? b.CanShoot(u, u.Pos, t.Pos) && b.PelletsReach(u, u.Pos, t.Pos) : b.Grid.Adjacent(u.Pos, t.Pos);
+            return Battle.GunHasRounds(u) ? b.CanShoot(u, u.Pos, t.Pos) : b.Grid.Adjacent(u.Pos, t.Pos);
         }
 
         private static bool AnyInReach(Battle b, Unit u) { return b.Units.Exists(t => t.IsAlly && !t.Down && Reaches(b, u, t)); }

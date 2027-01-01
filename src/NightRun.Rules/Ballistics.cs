@@ -17,6 +17,9 @@ namespace NightRun.Rules
         public static bool Uses(WeaponSpec w) { return w != null && w.IsGun && !w.Shotgun && !w.Grenade && w.Zap == ZapKind.None; }
 
 
+        public static double CloseDodge(RulesConfig c, WeaponSpec w, int rangeCells, int layers) { return Uses(w) ? DodgeAt(c, w, rangeCells, layers) : 0; }
+
+
         public static int[] DodgeTable(RulesConfig c, WeaponSpec w) { return w != null && w.RowOverride != null ? w.RowOverride.Dodge : c.Class(w != null ? w.Kind : GunKind.Pistol).Dodge; }
 
 

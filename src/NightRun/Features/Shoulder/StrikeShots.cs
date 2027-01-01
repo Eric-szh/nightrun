@@ -11,6 +11,8 @@ namespace NightRun
 
         internal static float Facing(Vector3 me, Vector3 him) { return Mathf.Atan2(him.x - me.x, him.z - me.z) * Mathf.Rad2Deg; }
 
+        private const float FullSize = 4.06f;
+
 
         internal static Shot3D Shoulder(Vector3 me, Vector3 him, float scale, float turn = 0f)
         {
@@ -21,7 +23,7 @@ namespace NightRun
             return new Shot3D
             {
                 At = at, Yaw = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg, Pitch = Mathf.Asin(-v.y / v.magnitude) * Mathf.Rad2Deg,
-                Ppu = 96f * scale, Near = 1f / v.magnitude, Solid = 1f, Shift = new Vector2(42f, -14f) * scale,
+                Ppu = 96f * Mathf.Min(1f, FullSize / v.magnitude) * scale, Near = 1f / v.magnitude, Solid = 1f, Shift = new Vector2(42f, -14f) * scale,
             };
         }
 
@@ -44,26 +46,49 @@ namespace NightRun
         }
 
 
+        private static float ByGap(Vector3 me, Vector3 him, float near, float far) { return Mathf.Lerp(near, far, Mathf.InverseLerp(2f, 7f, Vector3.Distance(me, him))); }
+
+
+        private static float AboveOff(Vector3 me, Vector3 him) { return ByGap(me, him, 30f, 18f); }
+
+        internal static float AboveYaw(Vector3 me, Vector3 him) { return Mathf.DeltaAngle(0f, Facing(me, him) - AboveOff(me, him)); }
+
+
+
+
+
+        internal static Shot3D Above(Vector3 me, Vector3 him, IEnumerable<Vector3> others, float scale, float wide)
+        {
+            const float big = 1.65f, knee = 0.55f;
+            float pitch = ByGap(me, him, 34f, 21f), deep = Vector3.Distance(me, him) * Mathf.Cos(pitch * Mathf.Deg2Rad) * Mathf.Cos(AboveOff(me, him) * Mathf.Deg2Rad);
+            var s = new Shot3D { At = him + Vector3.up * (Tall / 2f), Yaw = AboveYaw(me, him), Pitch = pitch, Ppu = 84f * scale, Near = 1f / Mathf.Max(4.5f, deep * big / (big - 1f)), Solid = 1f };
+            List<Vector3> points = Whole(others.Concat(new[] { him }));
+            points.Add(me + Vector3.up * knee); points.Add(me + Vector3.up * Tall);
+            return Fit(s, points, new Rect(40f - wide / 2f, 58f - 135f, wide - 80f, 270f - 58f - 48f), scale);
+        }
+
+
         internal static Shot3D High(List<Vector3> feet, float yaw, float scale, float wide)
         {
-            const float left = 40f, up = 50f, down = 32f;
             Vector3 at = Vector3.up * (Tall / 2f);
             foreach (Vector3 f in feet) at += f / feet.Count;
             var s = new Shot3D { At = at, Yaw = yaw, Pitch = 31f, Ppu = 100f * scale, Near = 1f / 6.5f, Solid = 1f };
-            return Fit(s, feet, Rect.MinMaxRect(left - wide / 2f, down - 135f, wide / 2f - left, 135f - up), scale);
+            return Fit(s, Whole(feet), new Rect(40f - wide / 2f, 32f - 135f, wide - 80f, 270f - 32f - 50f), scale);
         }
 
         private const float SidePpu = 104f, SideEye = 0.8f;
         private const float Tall = 1.75f;
 
 
-        private static Shot3D Fit(Shot3D s, List<Vector3> feet, Rect room, float scale)
+        private static List<Vector3> Whole(IEnumerable<Vector3> feet) { return feet.SelectMany(f => new[] { f, f + Vector3.up * Tall }).ToList(); }
+
+
+        private static Shot3D Fit(Shot3D s, List<Vector3> points, Rect room, float scale)
         {
-            var points = new List<Vector3>();
-            foreach (Vector3 f in feet) { points.Add(f); points.Add(f + Vector3.up * Tall); }
             s.Shift = Vector2.zero;
             Vector2 lo = Vector2.zero, hi = Vector2.zero;
-            for (int i = 0; i < 60; i++)
+
+            for (int i = 0; i < 200; i++)
             {
                 lo = Vector2.one * float.MaxValue; hi = -lo;
                 foreach (Vector3 p in points) { Vector3 q = s.Project(p) / scale; lo = Vector2.Min(lo, q); hi = Vector2.Max(hi, q); }
@@ -79,7 +104,7 @@ namespace NightRun
         {
             side.Ppu = SidePpu * scale;
             Vector3 half = (him - me).normalized * 0.5f;
-            return rooms.Select(room => Fit(side, new List<Vector3> { me - half, him + half }, room, scale)).OrderByDescending(s => s.Ppu).First();
+            return rooms.Select(room => Fit(side, Whole(new[] { me - half, him + half }), room, scale)).OrderByDescending(s => s.Ppu).First();
         }
 
 

@@ -37,6 +37,16 @@ namespace NightRun
                     ok = true;
                     return "敌人 " + u.Id + " 在流血";
                 }
+                case "fear":
+                {
+                    if (b == null) return "不在房间里";
+                    Unit u = DevConsole.FindEnemy(b, r.P(1) ?? "");
+                    if (u == null || u.Down) return "找不到站着的敌人 " + r.P(1);
+                    if (!b.DevScare(u)) return "吓不着（还在怕，或刚缓过来）";
+                    BattleView.DevRedraw();
+                    ok = true;
+                    return "敌人 " + u.Id + " 恐惧";
+                }
                 case "seed":
                 {
                     ulong seed;
@@ -135,7 +145,7 @@ namespace NightRun
             if (g == null) return "?";
             var r = (UnityEngine.RectTransform)g.transform;
             UnityEngine.Canvas c = g.GetComponentInParent<UnityEngine.Canvas>().rootCanvas;
-            UnityEngine.Vector2 p = UnityEngine.RectTransformUtility.WorldToScreenPoint(c.renderMode == UnityEngine.RenderMode.ScreenSpaceOverlay ? null : c.worldCamera, r.TransformPoint(r.rect.center));
+            UnityEngine.Vector2 p = UnityEngine.RectTransformUtility.WorldToScreenPoint(WindowArea.CamOf(c), r.TransformPoint(r.rect.center));
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             return "%" + (p.x / UnityEngine.Screen.width).ToString("0.000", inv) + "," + (1f - p.y / UnityEngine.Screen.height).ToString("0.000", inv);
         }

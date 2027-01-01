@@ -867,7 +867,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas cv = rt.GetComponentInParent<Canvas>();
-            Camera cam = cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(cv);
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, c[0]), b = RectTransformUtility.WorldToScreenPoint(cam, c[2]);
             int other = 0, none = 0;
             var names = new List<string>();

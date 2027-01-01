@@ -56,7 +56,7 @@ namespace NightRun
         internal sealed class SmallRule : DragRule
         {
             public override string Tag { get { return "升炮塔小件"; } }
-            public override bool IsDragged(GameItem d) { return d.identifier == Electronics.Common; }
+            public override bool IsDragged(GameItem d) { return GameBridge.MaterialId(d) == Electronics.Common; }
             public override bool IsTarget(GameItem t) { TurretPartDef d = TurretItem.PartOf(t); return d != null && d.MaxLevel > 0; }
             public override bool Can(GameItem d, GameItem t) { return !RunSession.Active && TurretItem.Read(t).Level < TurretItem.PartOf(t).MaxLevel; }
             public override bool Do(GameItem d, GameItem t) { return UpgradeSmall(t, d); }

@@ -696,7 +696,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "bar-route-left", Name = "房间之间：丢下房间，回到路线图（整屏）",
-                Look = "路线图左栏右手那两行（'“巢火”紧凑型手枪'、'弹匣 …　普通弹　备弹 N　伤害 N'）右边有换弹、换子弹两个小按钮（2026-11-21 去掉，2026-11-23 恢复），字让开这一条、一行放下",
+                Look = "路线图右栏右手块（'“巢火”紧凑型手枪'、'弹匣 …　普通弹　备弹 N'）右边有换弹、换子弹两个小按钮（2026-11-21 去掉，2026-11-23 恢复），字让开这一条、一行放下",
                 Stage = () =>
                 {
                     if (RunSession.DevState == null) return Fail("还没出门");
@@ -710,7 +710,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = RunSession.DevHandLine(1);
-                    return (line.Contains("弹匣") || line.StartsWith("卡壳") ? "对" : "不对") + "：左栏右手 '" + line + "'（有没有按钮看截图）";
+                    return (line.Contains("弹匣") || line.StartsWith("卡壳") ? "对" : "不对") + "：右手块 '" + line + "'（有没有按钮看截图）";
                 }
             });
         }
@@ -756,7 +756,7 @@ namespace NightRun
         }
 
         private static Pos _skCellPick;
-        private static ChargePreview _skCellPv;
+        private static WalkInPreview _skCellPv;
         private static string _skCellBadge, _skCellHint;
         private static int _skCellEv;
 
@@ -806,7 +806,7 @@ namespace NightRun
                     t.Facing = DirUtil.Toward(b.Player.Pos, t.Pos, t.Facing);
                     t.HasNextFacing = false;
                     foreach (BattleAction ca in b.ChargeActions(0, t))
-                        if (b.PreviewCharge(ca).Odds.Sneak) { _skCellPick = ca.Cell; break; }
+                        if (b.PreviewWalkIn(ca).Odds.Sneak) { _skCellPick = ca.Cell; break; }
                 }
                 if (mode == 0)
                 {
@@ -820,7 +820,7 @@ namespace NightRun
                     if (!BattleView.DevMenuPick(Loc.T("nightrun.battle.menu_attack"))) return "菜单里没有'攻击'：" + BattleView.DevMenuLabels();
                 }
                 _skCellHint = BattleView.DevSkillHint ?? BattleView.DevHintLine;
-                _skCellPv = b.PreviewCharge(BattleAction.Charge(0, t.Id, _skCellPick));
+                _skCellPv = b.PreviewWalkIn(BattleAction.Charge(0, t.Id, _skCellPick));
                 BattleView.DevHover(_skCellPick.X, _skCellPick.Y);
                 _skCellBadge = BattleView.DevBadgeText ?? "";
                 _skChargeAp = b.Player.AP;
@@ -925,7 +925,7 @@ namespace NightRun
                     foreach (BattleAction ca in b.ChargeActions(0, t))
                     {
 
-                        if (b.PreviewCharge(ca).Odds.Sneak && DirUtil.Toward(t.Pos, ca.Cell, t.Facing) != t.Facing) { _skCellPick = ca.Cell; found = true; break; }
+                        if (b.PreviewWalkIn(ca).Odds.Sneak && DirUtil.Toward(t.Pos, ca.Cell, t.Facing) != t.Facing) { _skCellPick = ca.Cell; found = true; break; }
                     }
                     if (!found) return Fail(Nm(t) + " " + t.Pos + " 朝 " + t.Facing + "，你 " + b.Player.Pos + "：身旁没有偷袭得到的落脚格");
                     meleeHit = b.Cfg.MeleeHit;

@@ -459,36 +459,38 @@ namespace NightRun
 
 
 
-            _btnMove = IconButton(_permRoot, 0f, RowY(0), iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
+            _btnMove = IconButton(_permRoot, 0f, RowY(0), iconW, rowH, IconOf("button:move"), WordOf("button:move"), OnMoveButton,
                 () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(Mine(BattleAction.Move(_pendMovePos))).Ap)
                     : _moveMode ? Loc.T("nightrun.battle.move_mode_tip")
                     : _b.MoveButtonAp > 0 ? Loc.T("nightrun.battle.move_tip", _b.MoveButtonAp, KeyBinds.Name(KeyBinds.Move))
                     : Loc.T("nightrun.battle.move_tip_free", KeyBinds.Name(KeyBinds.Move)));
-            _btnFire = IconButton(_permRoot, BarStep, RowY(0), iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);
+            _btnFire = IconButton(_permRoot, BarStep, RowY(0), iconW, rowH, IconOf("button:fire"), WordOf("button:fire"), OnFireButton, FireTip);
             _btnFire.Ponder = () => new[] { "button:fire" };
 
-            _btnCharge = IconButton(_permRoot, 2 * BarStep, RowY(0), iconW, rowH, "nr_icon_act_charge", Loc.T("nightrun.battle.btn_charge"), OnChargeButton, ChargeBtnTip);
+            _btnCharge = IconButton(_permRoot, 2 * BarStep, RowY(0), iconW, rowH, IconOf("button:charge"), WordOf("button:charge"), OnChargeButton, ChargeBtnTip);
             _btnCharge.Ponder = () => new[] { "button:charge" };
-            _btnAim = IconButton(_permRoot, 3 * BarStep, RowY(0), iconW, rowH, "nr_icon_aim", Loc.T("nightrun.battle.btn_aim"),
+            _btnAim = IconButton(_permRoot, 3 * BarStep, RowY(0), iconW, rowH, IconOf("button:aim"), WordOf("button:aim"),
                 () => Do(BattleAction.Aim(_hand), AimFailText()),
                 () => AimTip());
             _btnAim.Ponder = () => new[] { "button:aim" };
-            _btnReload = null;
 
             _btnBreathe = IconButton(_permRoot, 4 * BarStep, RowY(0), iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
                 () => PickSkill(SkillRow.Breathe), () => SkillTip(SkillRow.Breathe));
             _btnBreathe.Ponder = () => SkillTags(SkillRow.Breathe);
-            _btnUndo = IconButton(rightRoot, UndoX, RowY(1), iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
+            _btnUndo = IconButton(rightRoot, UndoX, RowY(1), iconW, rowH, IconOf("button:undo"), WordOf("button:undo"), Undo,
                 () => Loc.T("nightrun.battle.undo_tip", KeyBinds.Name(KeyBinds.Undo)));
             _btnMove.Ponder = () => new[] { "button:move" };
             _btnUndo.Ponder = () => new[] { "button:undo" };
-            _btnIntent = IconButton(rightRoot, UndoX, RowY(0), iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
+            _btnIntent = IconButton(rightRoot, UndoX, RowY(0), iconW, rowH, IconOf("button:intents"), WordOf("button:intents"), ToggleIntents,
                 () => _showAllIntents ? Loc.T("nightrun.battle.intents_hide_tip", KeyBinds.Name(KeyBinds.Intents)) : Loc.T("nightrun.battle.intents_show_tip", KeyBinds.Name(KeyBinds.Intents)));
             _btnIntent.Ponder = () => new[] { "button:intents" };
-            _btnEnd = IconButton(rightRoot, EndX, RowY(1), EndW, BarRowStep + rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
+            _btnEnd = IconButton(rightRoot, EndX, RowY(1), EndW, BarRowStep + rowH, IconOf("button:end"), WordOf("button:end"), OnEndButton,
                 () => _thinking ? Loc.T(_thinkFriends ? "nightrun.battle.no_wait_friends_tip" : "nightrun.battle.no_wait_tip") : _playing ? (_fast ? Loc.T("nightrun.battle.end_fast_on_tip") : Loc.T("nightrun.battle.end_fast_tip", KeyBinds.Name(KeyBinds.FastForward)))
                     : _endArmed ? Loc.T("nightrun.battle.end_armed_tip")
                     : Loc.T("nightrun.battle.end_tip", KeyBinds.Name(KeyBinds.EndTurn)));
+            _hudFoes = NewBlock(bar, "foes", true, out _foeRoot);
+            _foeSig = null;
+            _sayTop = 0f;
             _sayRoot = Ui.Rect(bar, "say", 0f, 0f, CanvasW, CanvasH);
             _sayShown = "";
             _btnTipRoot = Ui.Rect(root, "btn_tip", 0f, 0f, CanvasW, CanvasH);

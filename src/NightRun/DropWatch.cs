@@ -31,7 +31,7 @@ namespace NightRun
         private Camera Cam()
         {
             Canvas c = _window.GetComponentInParent<Canvas>();
-            return c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
+            return WindowArea.CamOf(c);
         }
 
         private static Transform Root(GameItem item)

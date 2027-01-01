@@ -40,7 +40,7 @@ namespace NightRun
 
         private static Vector2 Chest(Pos c)
         {
-            return new Vector2(_ox + c.X * _cell + _cell * 0.5f, _oy + c.Y * _cell + _cell * 0.45f);
+            return ChestAt(c.X, c.Y);
         }
 
 
@@ -166,13 +166,13 @@ namespace NightRun
         }
 
 
-
-
-
-
         private static ShotPreview _fanSeen;
         private static Pos? _fanSeenAt;
         private static int _fanSeenGun;
+
+
+
+
 
         private static bool FanPreview(out ShotPreview v)
         {
@@ -247,8 +247,8 @@ namespace NightRun
                 + (aim > 0 ? Loc.T("nightrun.battle.hit_aim", aim, _b.MyMeleeAimHitText) : "")
                 + (dazzle > 0 ? Loc.T("nightrun.skill.hit_dazzle", dazzle) : "")
                 + LuckPart(luck)
-                + (hand != 0 ? Loc.T("nightrun.skill.hit_hand", Signed(hand)) : "")
-                + (blade != 0 ? Loc.T("nightrun.battle.hit_blade", Signed(blade)) : "")
+                + (hand != 0 ? Loc.T("nightrun.skill.hit_hand", Ui.Signed(hand)) : "")
+                + (blade != 0 ? Loc.T("nightrun.battle.hit_blade", Ui.Signed(blade)) : "")
                 + RestParts(r)
                 + (dodge > 0 ? Loc.T("nightrun.battle.hit_their_dodge", dodge) : "")
                 + (mo.Limit < 0 ? Loc.T("nightrun.battle.hit_limit_cap", mo.Odds.A, -mo.Limit) : mo.Limit > 0 ? Loc.T("nightrun.battle.hit_limit_floor", mo.Odds.A, mo.Limit) : "");
@@ -258,8 +258,6 @@ namespace NightRun
             return s + (mul ? DodgeMul(mo.Odds.G) : "");
         }
 
-        private static string Signed(int n) { return n > 0 ? "+" + n : n.ToString(); }
-
 
         private static string DodgeMul(int g) { return g > 0 ? Loc.T("nightrun.battle.hit_dodge_mul", 100 - g) : ""; }
 
@@ -267,7 +265,7 @@ namespace NightRun
         private static string RestParts(RowTake r)
         {
             string s = "";
-            foreach (KeyValuePair<string, int> x in r.Rest()) s += Loc.T("nightrun.battle.hit_other", ModText.Row(x.Key), Signed(x.Value));
+            foreach (KeyValuePair<string, int> x in r.Rest()) s += Loc.T("nightrun.battle.hit_other", ModText.Row(x.Key), Ui.Signed(x.Value));
             return s;
         }
 
@@ -305,10 +303,9 @@ namespace NightRun
                 + (dazzle > 0 ? Loc.T("nightrun.skill.hit_dazzle", dazzle) : "")
                 + LuckPart(luck)
                 + (night > 0 ? Loc.T("nightrun.perk.hit_nightblind", night) : "")
-                + (handBonus != 0 ? Loc.T("nightrun.skill.hit_hand", Signed(handBonus)) : "")
+                + (handBonus != 0 ? Loc.T("nightrun.skill.hit_hand", Ui.Signed(handBonus)) : "")
                 + (smoke > 0 ? Loc.T("nightrun.battle.hit_smoke", smoke) : "")
                 + (v.VolleyPenalty > 0 ? Loc.T("nightrun.skill.hit_volley", v.VolleyPenalty) : "")
-                + (v.CqbBonus > 0 ? Loc.T("nightrun.skill.hit_cqb", v.CqbBonus) : "")
                 + (v.WatchPenalty > 0 ? Loc.T("nightrun.skill.hit_watch", v.WatchPenalty) : "")
                 + RestParts(r)
                 + (v.RecoilNow > 0 ? Loc.T("nightrun.battle.hit_recoil", v.RecoilNow) : "")
@@ -403,7 +400,7 @@ namespace NightRun
             if (way == AttackWay.Zap)
             {
 
-                ZapOdds zo = _b.PreviewZap(zgun, t);
+                AimNumber aim = OddsOn(t);
                 ActionQuote zq = PlayScreen.Asked.Quote(Mine(BattleAction.Zap(zgun, t.Id)));
                 int zc = zq.Allowed ? zq.Ap : zq.Need;
                 Shown.Open("zap", Mine(BattleAction.Zap(zgun, t.Id)));
@@ -415,7 +412,7 @@ namespace NightRun
                     Shown.Put(ShownItem.Ap, zc);
                     string zap = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", zc) : picked ? Loc.T("nightrun.battle.badge_confirm_ap", zc) : Loc.T("nightrun.battle.badge_pick_ap", zc);
                     HpAim(BattleAction.Zap(zgun, t.Id), t.Id);
-                    Badge(t.Pos, Loc.T("nightrun.battle.badge_zap", Shown.Put(ShownItem.Hit, zo.Chance, on: t.Id)), zap, ChanceColor(zo.Chance));
+                    Badge(t.Pos, Loc.T("nightrun.battle.badge_zap", Shown.Put(ShownItem.Hit, aim.Chance, on: t.Id)), zap, ChanceColor(aim.Chance));
                 }
                 return;
             }
@@ -465,7 +462,7 @@ namespace NightRun
                 return;
             }
 
-            ShotPreview v = _b.PreviewShot(gun, t);
+            ShotPreview v = OddsOn(t).Shot;
             Shown.Open("gun", Mine(BattleAction.Shoot(gun, t.Id)));
             DrawPeek(p, v);
             if (!v.Visible)
@@ -837,8 +834,9 @@ namespace NightRun
         }
 
 
-
         private static Rect? _infoRect;
+
+
 
         private static void InfoBox(Pos at, List<KeyValuePair<string, Color>> lines, Dictionary<Pos, float> keep)
         {

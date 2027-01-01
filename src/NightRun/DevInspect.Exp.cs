@@ -1770,7 +1770,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "route-reload", Name = "房间之间：丢下房间；右手巢火弹匣改成 1 发普通弹，照搜箱子的路放一叠 .22 普通弹，双击右手的枪",
-                Look = "路线图界面；状态栏右手下面一行'弹匣 6/6　普通弹　备弹 N　伤害 20'（N 是放之前加上一件的发数、再减去补进弹匣的 5 发）；右栏记录最后一行'已更换弹匣。'；带着的 .22 普通弹（原版物品）少了补进去的发数；左栏没有黄字用法说明",
+                Look = "路线图界面；右栏右手块第二行'弹匣 6/6　普通弹　备弹 N'（N 是放之前加上一件的发数、再减去补进弹匣的 5 发）；右栏记录最后一行'已更换弹匣。'；带着的 .22 普通弹（原版物品）少了补进去的发数；左栏没有黄字用法说明",
                 Stage = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
@@ -1811,7 +1811,7 @@ namespace NightRun
                     int left = RunSession.DevAmmoLeft(std22);
                     string line = RunSession.DevHandLine(1), note = RunSession.DevNote;
                     string got = "弹匣 " + _brHeld.Loaded + "/" + mag + "；备弹（规则）" + _brAmmoReg + " → 登记后 " + _brAmmoState + " → " + have + "；原版物品 " + _brAmmoLeft + " → " + left
-                        + "；左栏'" + line + "'；右栏'" + note + "'";
+                        + "；右手块'" + line + "'；右栏'" + note + "'";
                     int used = System.Math.Min(mag - 1, _brAmmoState);
                     bool ok = _brHeld.Loaded == mag && have == _brAmmoState - used && left == _brAmmoLeft - used
                         && line.StartsWith("弹匣 " + mag + "/" + mag) && note.StartsWith("已更换弹匣");
@@ -1827,7 +1827,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "route-unjam", Name = "房间之间：右手巢火改成卡壳，在路线图上双击这把枪",
-                Look = "右栏记录里'卡壳已排除。'；状态栏右手下面一行从'卡壳 6/6　普通弹　备弹 …'变回'弹匣 6/6　普通弹　备弹 …'",
+                Look = "右栏记录里'卡壳已排除。'；右栏右手块第二行从'卡壳 6/6　普通弹　备弹 …'变回'弹匣 6/6　普通弹　备弹 …'",
                 Stage = () =>
                 {
                     if (_brHeld == null) return Fail("上一步没摆成");
@@ -3224,7 +3224,7 @@ namespace NightRun
                 Slug = "route-hand-buttons", Name = "房间之间：丢下房间；右手巢火弹匣 1 发普通弹，身上有 .22 普通弹和穿甲弹",
                 Look = "右栏（饱食、水分、疼痛、体力四根条下面、状态小块上面）上下两块手块：右手块左边'右手'、右边两行'名字 / 弹匣 1/6　普通弹　备弹 N'，"
                      + "块右边上下两个小按钮（上：一圈箭头；下：三发子弹），都亮着，和战斗右栏手旁边的两个同大同位置；左手块不拿枪、没有按钮；"
-                     + "左栏'状态'里手的那两行文字照旧、没有按钮（没在游戏里跑过）",
+                     + "左栏没有手的那两行（没在游戏里跑过）",
                 Stage = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
@@ -3252,7 +3252,7 @@ namespace NightRun
                     bool ok = line.StartsWith("弹匣 1/") && line.Contains("普通弹")
                         && block.StartsWith("右手　") && block.Contains("弹匣 1/") && block.Contains("普通弹")
                         && btn == "换弹 亮，换子弹 亮" && tip.StartsWith("换弹（不消耗行动点）") && leftBtn == "无" && leftIcons == 0;
-                    return (ok ? "对：" : "不对：") + "左栏'" + line + "'；右栏右手块'" + block + "'；右手按钮'" + btn + "'；悬停换弹'" + tip + "'；左手按钮'" + leftBtn + "'；左栏图标按钮 " + leftIcons + " 个；" + RouteView.DevSideHands;
+                    return (ok ? "对：" : "不对：") + "右手块第二行'" + line + "'；右栏右手块'" + block + "'；右手按钮'" + btn + "'；悬停换弹'" + tip + "'；左手按钮'" + leftBtn + "'；左栏图标按钮 " + leftIcons + " 个；" + RouteView.DevSideHands;
                 }
             });
 
@@ -3273,7 +3273,7 @@ namespace NightRun
                     string line = RunSession.DevHandLine(1);
                     string block = RouteView.DevHandBlockText(1), btn = RouteView.DevHandBlockButtons(1), tip = RouteView.DevButtonHover("nr_icon_reload") ?? "";
                     bool ok = line.StartsWith("卡壳 ") && block.Contains("卡壳 1/") && btn.Contains("带!") && tip.StartsWith("排除卡壳（不消耗行动点）");
-                    return (ok ? "对：" : "不对：") + "左栏'" + line + "'；右栏右手块'" + block + "'；右手按钮'" + btn + "'；悬停换弹'" + tip + "'";
+                    return (ok ? "对：" : "不对：") + "右手块第二行'" + line + "'；右栏右手块'" + block + "'；右手按钮'" + btn + "'；悬停换弹'" + tip + "'";
                 }
             });
 

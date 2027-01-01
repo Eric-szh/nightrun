@@ -230,7 +230,9 @@ namespace NightRun.Rules
             ZoneBool("alarm", "Alarm", "这里装不装报警器；写假的，别处拉响了也不往这里加人。不写是真", "Whether rooms here can have an alarm; if false, an alarm raised elsewhere does not add people here either. Default true", (z, x) => z.Alarm = x),
             ZoneBool("headscarf_wear", "Scarf", "这里的目击者磨不磨头巾，不写是真", "Whether witnesses here wear down the headscarf, default true", (z, x) => z.Scarf = x),
             ZoneBool("headscarf_anytime", "ScarfAnytime", "有人在场也能随时摘、随时戴头巾，不写是假", "Whether the headscarf can be taken off and put on at any time, even with people around, default false", (z, x) => z.ScarfAnytime = x),
-            ZoneBool("needs", "Needs", "在这里每回合扣不扣饱食，不写是真；进房那笔和走路的路费照扣", "Whether each round here costs food, default true; entering a room and walking there still do", (z, x) => z.Needs = x)));
+            ZoneBool("needs", "Needs", "在这里每回合扣不扣饱食，不写是真；进房那笔和走路的路费照扣", "Whether each round here costs food, default true; entering a room and walking there still do", (z, x) => z.Needs = x),
+            Ours(Opt("ambush_who", "SiteZone.Ambush", "通到这一块的过道里伏击你的几伙人：一串，每伙是敌人的名字或一串，一次来一伙；不出盘问，过路照地点的 ambush。不写照地点的 ambush", "Who ambushes you in corridors leading into this zone: a list of packs, each an enemy name or a list, one pack at a time; no question stops, passers-by follow the site's ambush. The site's ambush if left out",
+                (d, v, at) => d.Zone.Ambush = FoePacks(d, v, at)))));
 
         public static readonly SiteSection Station = Sec("stations", "一站", "One station",
             Must("col", "StationDef.Col", "画在第几列，从 0 起，最大 20", "Column on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Col = x)),
@@ -791,6 +793,14 @@ namespace NightRun.Rules
             if (sb.Length > 0) return sb.ToString();
             d.Fail(at + "：一个敌人都没有");
             return null;
+        }
+
+
+        private static string[] FoePacks(SiteDraft d, object v, string at)
+        {
+            var packs = new List<string>();
+            foreach (object o in (IEnumerable)v) packs.Add(FoeChars(d, o, at, true));
+            return packs.ToArray();
         }
 
 

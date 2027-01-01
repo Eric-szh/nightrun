@@ -159,7 +159,7 @@ namespace NightRun
             KeyValuePair<Vector2, Vector2> kv;
             if (_devRoot == null || !_devCenters.TryGetValue(id, out kv)) return false;
             Canvas sc = _devRoot.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             screen = RectTransformUtility.WorldToScreenPoint(cam, _devRoot.TransformPoint(new Vector3(kv.Value.x, -kv.Value.y, 0f)));
             return true;
         }
@@ -274,7 +274,7 @@ namespace NightRun
             {
                 add(n.Id); add(n.Absent);
                 if (n.Absent) continue;
-                add(n.Layer); add(n.Row); add(n.Kind); add(n.ShownKind); add(n.Danger); add(n.Side); add(n.Theme); add(n.Done); add(n.Entered); add(n.Walkable); add(reach.Contains(n.Id));
+                add(n.Layer); add(n.Row); add(n.Kind); add(n.ShownKind); add(n.Danger); add(n.Side); add(n.Theme); add(n.Done); add(n.Entered); add(n.Walkable); add(n.Familiar); add(reach.Contains(n.Id));
                 add(onEnter != null && (route.Net ? RouteNet.Path(route, RouteNet.Here(route), n.Id) != null : route.CanEnter(n)));
                 add(route.Edges.IndexOf(route.RubbleGate(n)));
                 add((gates ? SecurityTitle(route, n) ?? ZoneRoomTitle(n) : null) ?? (kindName != null ? kindName(n) : ""));
@@ -472,7 +472,7 @@ namespace NightRun
             foreach (Path p in paths) if (route.Gone(p.Edge)) { p.Label = null; p.Solid = false; }
             DashUnknown(route, paths);
             foreach (Path p in paths) if (p.Solid) DrawPath(root, p, Thick + 2f * Edge, Outline);
-            for (int i = 0; i < paths.Count; i++) if (!route.Gone(paths[i].Edge)) DrawLine(root, route, m, i, paths[i]);
+            DrawRoads(root, route, m, paths);
 
 
             var taken = new List<Taken>();
@@ -820,8 +820,7 @@ namespace NightRun
             }
 
 
-            bool walkable = open && (e.Kind != EdgeKind.Rubble || e.Cleared);
-            if (walkable && RouteNet.KnownSeg(route, e.A, e.B))
+            if (RouteNet.Familiar(route, e))
             {
                 AmbushScore sc = RouteNet.Score(route, e.A, e.B, cfg);
                 path.Label = BandText(sc.Band);
@@ -1163,7 +1162,9 @@ namespace NightRun
 
             bool dim = !reachable && !n.Walkable;
 
-            Ui.Station(root, c.x, c.y, RingR, n.Unknown ? UnknownLook.Color : Ui.MapBg, RingHole, dim ? RingOff : Ui.Ring);
+            int drawn = root.childCount;
+            _bright.Clear();
+            Trail trail = TrailOf(n, here, canEnter, onEnter != null && route.Current >= 0);
 
 
             string goods = Goods(n);
@@ -1204,9 +1205,11 @@ namespace NightRun
                 if (dx > 0f ? px < edgeX : px > edgeX)
                     Ui.Box(root, Mathf.Min(px, edgeX), up ? edgeY : edgeY - lw, Mathf.Abs(edgeX - px), lw, lc);
             }
+            TrailStation(root, c, trail, n.Unknown ? UnknownLook.Color : Ui.MapBg, dim);
 
 
-            float body = Ui.Card(root, card.x, card.y, card.width, card.height, kindName(n), canEnter, dim, CardHead, 15f, 2f, BattleView.UpperCardBody(n.Theme), zone != null ? zone.Head : null);
+            float body = Ui.Card(root, card.x, card.y, card.width, card.height, kindName(n), canEnter, dim, CardHead, 15f, 2f, BattleView.UpperCardBody(n.Theme),
+                trail == Trail.Next ? Ui.Cyan : zone != null ? zone.Head : null, trail == Trail.Next ? Ui.MapBg : (Color?)null);
             ZoneFrame(root, n, card);
             if (GateTrip.On(route) && n.Id == GateTrip.SecurityRoomOf(route)) PassBadge(root, route, card);
             float bx = card.x + 8f, by = body + 2f;
@@ -1219,11 +1222,7 @@ namespace NightRun
 
             string reported = ReportedTag(n), wary = WaryTag(route, n), grudge = GrudgeTag(route, n);
             if (reported != null) DevReportDrawn.Add(n.Id);
-            if (wary != null)
-            {
-                DevWaryDrawn.Add(n.Id);
-                Ui.Frame(root, card.x, card.y, card.width, card.height, 2f, Ui.Bad);
-            }
+            if (wary != null) DevWaryDrawn.Add(n.Id);
             if (n.Done)
             {
                 string doneText = SecurityLine(route, n) ?? (here ? Loc.T("nightrun.route.node_here") : Loc.T("nightrun.route.node_done"));
@@ -1236,6 +1235,7 @@ namespace NightRun
                     if (tag == null) continue;
                     TextMeshProUGUI rt = T(root, rx, by, card.xMax - 4f - rx, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, tag);
                     Fit(rt, rx, card, n);
+                    Keep(rt);
                     rx += Mathf.Ceil(rt.GetPreferredValues(tag).x) + 6f;
                 }
             }
@@ -1259,7 +1259,9 @@ namespace NightRun
                 else
                 {
                 if (n.Side) { float sideW = SideW(); T(root, x, by, sideW, 28f, 13f, TextAlignmentOptions.Left, Ui.Dim, Loc.T("nightrun.route.side_branch")); x += sideW; }
+                int skulls = root.childCount;
                 float sw = Ui.Skulls(root, x, by + 6f, n.Danger, 16f);
+                for (int k = skulls; k < root.childCount; k++) Keep(root.GetChild(k));
                 if (sw <= 0f) { T(root, x, by, 50f, 28f, 13f, TextAlignmentOptions.Left, Ui.Dim, Loc.T("nightrun.route.danger_tier", n.Danger)); sw = 50f; }
                 x += sw + 4f;
                 }
@@ -1267,6 +1269,7 @@ namespace NightRun
                 {
                     TextMeshProUGUI at = T(root, x, by, card.xMax - 4f - x, 28f, 13f, TextAlignmentOptions.Left, n.Alarm.State == AlarmState.Cut ? Ui.Dim : Ui.Bad, alarm);
                     Fit(at, x, card, n);
+                    if (n.Alarm.State != AlarmState.Cut) Keep(at);
                     x += Mathf.Ceil(at.GetPreferredValues(alarm).x) + 6f;
                 }
                 foreach (string tag in new[] { grudge, reported, wary, LeftTag(n) })
@@ -1274,11 +1277,13 @@ namespace NightRun
                     if (tag == null) continue;
                     TextMeshProUGUI t2 = T(root, x, by, card.xMax - 4f - x, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, tag);
                     Fit(t2, x, card, n);
+                    Keep(t2);
                     x += Mathf.Ceil(t2.GetPreferredValues(tag).x) + 6f;
                 }
             }
             if (goods != null)
                 Fit(T(root, card.x + 8f, by + CardBody - 4f, card.width - 16f, GoodsH, 13f, TextAlignmentOptions.Left, Ui.Cyan, goods), card.x + 8f, card, n);
+            TrailCard(root, drawn, card, trail);
 
             if (canEnter)
             {
@@ -1288,7 +1293,8 @@ namespace NightRun
                 float lit = Bare(n) ? 2f : CardHead;
                 Image tint = Ui.Box(root, card.x + 2f, card.y + lit, card.width - 4f, card.height - lit - 2f, new Color(1f, 1f, 1f, 0f));
                 RectTransform area = Ui.Rect(root, "node_hit", card.x, card.y, card.width, card.height);
-                Rect ring = new Rect(c.x - RingR, c.y - RingR, 2f * RingR, 2f * RingR);
+                float rr = trail == Trail.Next ? NextRing : RingR;
+                Rect ring = new Rect(c.x - rr, c.y - rr, 2f * rr, 2f * rr);
                 HitPart(area, card, c);
                 if (c.x >= card.xMin + 8f && c.x <= card.xMax - 10f)
                     HitPart(area, Rect.MinMaxRect(ring.xMin, up ? card.yMax : ring.yMax, ring.xMax, up ? ring.yMin : card.yMin), c);

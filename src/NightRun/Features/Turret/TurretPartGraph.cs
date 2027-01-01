@@ -28,10 +28,8 @@ namespace NightRun
             return d != null && d.Nodes != null;
         }
 
-        protected override bool Mine(GameItem part) { return part.parentInventory != null && GeneralHelper.IsItemEffectivelyOwned(part); }
         protected override string Title(GameItem part) { return DragRules.Name(part); }
         protected override string ShopOnly { get { return Loc.T("nightrun.turret.upgrade_shop"); } }
-        protected override string NoUse(GameItem part, GameItem material) { return Loc.T("nightrun.turret.no_node", DragRules.Name(part), DragRules.Name(material)); }
 
         public override IEnumerable<UpgradeNeed[]> Costs()
         {
@@ -48,10 +46,8 @@ namespace NightRun
                 TurretNode up = d.Nodes[i];
                 nodes.Add(new Node { Index = i, Key = "n" + i, Col = Cols[i], Row = Rows[i], Needs = Array.ConvertAll(up.Cost, x => new UpgradeNeed(x.Item, x.Count * up.Max)) });
             }
-            nodes[1].From.Add(nodes[0]);
-            nodes[2].From.Add(nodes[0]);
-            nodes[3].From.Add(nodes[1]);
-            nodes[3].From.Add(nodes[2]);
+            for (int i = 0; i < nodes.Count; i++)
+                foreach (int j in TurretPart.NodeBefore[i]) nodes[i].From.Add(nodes[j]);
             return nodes;
         }
 
@@ -101,8 +97,7 @@ namespace NightRun
         private static string Before(TurretPart p, Node n)
         {
             if (p.NodeOpen(n.Index) || p.NodeLevel(n.Index) >= p.Def.Nodes[n.Index].Max) return null;
-            string first = Loc.T(p.Def.Nodes[((Node)n.From[0]).Index].Text);
-            return n.From.Count > 1 ? Loc.T("nightrun.turret.either", first, Loc.T(p.Def.Nodes[((Node)n.From[1]).Index].Text)) : first;
+            return Either(n.From.ConvertAll(x => Loc.T(p.Def.Nodes[((Node)x).Index].Text)));
         }
     }
 }

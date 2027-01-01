@@ -64,7 +64,7 @@ namespace NightRun.Rules
             return DevImpact(by, t, new ArmorCutResult(dmg, 0, -1), cls, nonLethal, default(ArmorStrike));
         }
 
-        private bool DevImpact(Unit by, Unit t, ArmorCutResult cut, WeaponClass cls, bool nonLethal, ArmorStrike s) { return _attack.DevImpact(this, by != null && by.IsAlly ? by : null, t, new Blow(cut, cls, nonLethal, false, 1, false, s, false, null, new HitSource(by, cls == WeaponClass.Gun ? HitFrom.Gun : HitFrom.Melee, false, 0))).Struck; }
+        private bool DevImpact(Unit by, Unit t, ArmorCutResult cut, WeaponClass cls, bool nonLethal, ArmorStrike s) { return _attack.DevImpact(this, by != null && by.IsAlly ? by : null, t, new Blow(cut, cls, nonLethal, false, 1, false, s, false, null, new HitSource(by, cls == WeaponClass.Gun ? HitFrom.Gun : HitFrom.Melee, false, 0), 100)).Struck; }
 
 
         public bool DevFireBullet(ShotLine L, out BulletEnd be, out int roll) { return _attack.DevFireBullet(this, L, out be, out roll); }
@@ -74,6 +74,9 @@ namespace NightRun.Rules
 
 
         public void DevStartBleed(Unit t) { BleedState.Start(this, t); }
+
+
+        public bool DevScare(Unit t) { return FearState.Hang(this, t); }
 
 
         public System.Collections.Generic.Dictionary<int, int> DevRollPellets(ShotLine L, int n) { return AttackResolver.DevRollPellets(this, L, n); }

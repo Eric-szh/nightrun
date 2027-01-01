@@ -176,7 +176,7 @@ namespace NightRun
                 var corners = new Vector3[4];
                 ((RectTransform)probe.transform).GetWorldCorners(corners);
                 Canvas sc = probe.GetComponentInParent<Canvas>();
-                Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(sc);
                 Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, corners[0]), b = RectTransformUtility.WorldToScreenPoint(cam, corners[2]);
                 r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
                 return true;
@@ -192,7 +192,7 @@ namespace NightRun
             var c = new Vector3[4];
             slab.GetWorldCorners(c);
             Canvas sc = slab.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             left = RectTransformUtility.WorldToScreenPoint(cam, c[0]).x;
             right = RectTransformUtility.WorldToScreenPoint(cam, c[2]).x;
         }
@@ -227,7 +227,7 @@ namespace NightRun
         {
             Vector3 world = side.TransformPoint(new Vector3(0f, side.rect.yMax - y, 0f));
             Canvas sc = side.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             return Screen.height - RectTransformUtility.WorldToScreenPoint(cam, world).y;
         }
 
@@ -520,7 +520,7 @@ namespace NightRun
             bar.Fill.enabled = w > 0.5f;
             bar.Fill.color = color;
         }
-        private static UiButton _btnAim, _btnReload, _btnEnd, _btnLeave, _btnShed;
+        private static UiButton _btnAim, _btnEnd, _btnLeave, _btnShed;
         private static UiButton _btnCharge;
         private static readonly UiButton[] _btnHand = new UiButton[2];
 

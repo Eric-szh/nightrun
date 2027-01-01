@@ -97,6 +97,9 @@ namespace NightRun
         internal bool Within(GameItem item) { return Shown(item) || (Window != null && !Adding && !Closing && item != null && InBox.Exists(top => GameBridge.Kids(top, "窗口里的包").Contains(item))); }
 
 
+        internal static void OpenSound() { NightSfx.Original("OPEN_CASE_PLASTIC1", "OPEN_CASE_PLASTIC"); }
+
+
         internal List<GameItem> Items() { var l = new List<GameItem>(InBox); l.AddRange(Pending); return l; }
 
         internal bool AllRevealed { get { return Window != null && Pending.Count == 0 && Covers.Count == 0; } }

@@ -67,13 +67,14 @@ namespace NightRun.Rules
             List<PocketThing> mine = null;
             foreach (object one in many)
             {
-                var want = one as Row;
-                object id;
-                if (want == null || !want.TryGetValue("item", out id) || !(id is string)) continue;
+                Row want;
+                string id;
+                int need;
+                if (!CounterDef.ReadWant(one, out want, out id, out need)) continue;
                 if (mine == null) mine = b.Guns.Pockets.Things(b);
                 int have = 0;
-                foreach (PocketThing x in mine) if (x.Id == (string)id) have += x.Count;
-                if (have < AuthorCalls.Num(want, "count", 1)) return false;
+                foreach (PocketThing x in mine) have += x.UnitsFor != null ? x.UnitsFor(id) : x.Id == id ? x.Count : 0;
+                if (have < need) return false;
             }
             return true;
         }

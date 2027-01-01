@@ -48,6 +48,9 @@ namespace NightRun
             }
 
 
+            internal static HashSet<GameItem> WouldLose() { return new EndItems<GameItem>("算收益", false, _loot, TakenItems.Book, new EndHost()).WouldLose(); }
+
+
             internal static void LeaveAdded(GameItem it, string why) { new EndItems<GameItem>(why, false, _loot, TakenItems.Book, new EndHost()).LeaveAdded(it); }
 
             private static bool Do(EndStep s, EndRun r)
@@ -171,14 +174,20 @@ namespace NightRun
                 ProbeLog.Try("治安部赏金", () =>
                 {
                     _end.ThievesKilled = Economy.ThiefKilled(_trip.Incidents);
-                    int heads;
-                    int total = Economy.ThiefBounty(_trip.Incidents, Cfg, out heads);
-                    if (heads <= 0 || total <= 0) return;
+                    int heads, perHead, each;
+                    if (!BountyDue(out heads, out perHead)) return;
                     _end.BountyHeads = heads;
-                    int each;
-                    _end.BountyPaid = Aftermath.PayBounty(heads, total / heads, out each);
+                    _end.BountyPaid = Aftermath.PayBounty(heads, perHead, out each);
                     _end.BountyEach = each;
                 });
+            }
+
+
+            internal static bool BountyDue(out int heads, out int perHead)
+            {
+                int total = Economy.ThiefBounty(_trip.Incidents, Cfg, out heads);
+                perHead = heads > 0 ? total / heads : 0;
+                return perHead > 0;
             }
 
 

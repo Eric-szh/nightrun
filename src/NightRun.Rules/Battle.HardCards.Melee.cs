@@ -31,6 +31,9 @@ namespace NightRun.Rules
         public bool Tripped { get { return Player != null && TrippedOf(Player); } }
 
 
+        public int FearPenalty(Unit u) { return FearState.LeftOn(u) == 0 ? 0 : IsChief(u) ? Cfg.FearBossHitPenalty : Cfg.FearHitPenalty; }
+
+
         public int AshPenalty(Unit u) { return u != null && u.IsAlly && AshedState.Now(u, Round) ? AshHitPenalty : 0; }
 
 
@@ -258,7 +261,7 @@ namespace NightRun.Rules
         private bool FlankLanding(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt, out Pos at)
         {
             at = u.Pos;
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), move, null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, TargetFor(u), playerAt), move, null);
             int best = -1, bestD = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -390,7 +393,7 @@ namespace NightRun.Rules
                     int d = Cheb(q, src);
                     if (d < pickD || (d == pickD && Grid.Index(q) < pick)) { pick = Grid.Index(q); pickD = d; }
                 }
-            if (pick < 0) return false;
+            if (pick < 0 || FearState.Shies(this, u, u.Pos, Grid.At(pick), FearState.YouAt(this, TargetFor(u), playerAt))) return false;
             exit = Grid.At(pick);
             return true;
         }
@@ -402,7 +405,7 @@ namespace NightRun.Rules
             Pos exit = u.Intent.Dest, src, ignore;
             BurrowPlan(u, p.Pos, out src, out ignore);
             Unit o = UnitAt(exit);
-            if (!Grid.Walkable(exit) || (o != null && o != u))
+            if (!Grid.Walkable(exit) || (o != null && o != u) || FearState.Shies(this, u, u.Pos, exit))
             {
                 Emit(EventType.HardCard, u.Id, 0, (int)CardKind.RatBurrow, src, u.Pos);
                 return;

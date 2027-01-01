@@ -28,6 +28,15 @@ namespace NightRun
         private static void ShowRouteSoon() { if (RouteView.IsOpen) RoomCapture.RedrawRouteForCapture(); else ShowRoute(); }
 
 
+        private static List<KeyValuePair<string, string>> WornArmor()
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            foreach (GameItem a in GearWindow.ArmorPieceItems())
+                list.Add(new KeyValuePair<string, string>(HomeReturn.NameOf(a), GameBridge.ArmorNow(a, Cfg) + "/" + GameBridge.ArmorMax(a, Cfg)));
+            return list;
+        }
+
+
 
 
 
@@ -64,6 +73,7 @@ namespace NightRun
             spec.Hands[1] = HandOf(1, _carried.Right);
 
             spec.Hint = null;
+            ProbeLog.Try("路线图本趟收益", () => { spec.Gain = GainNow(OnBody()).Total; spec.Armor = WornArmor(); });
             ProbeLog.Try("路线图枪械保养", () => spec.Care = RouteCareBlock());
 
 
@@ -178,20 +188,16 @@ namespace NightRun
         private static RouteHand HandOf(int h, int index)
         {
 
-            string hand = h == 0 ? Loc.T("nightrun.run.left_hand") : Loc.T("nightrun.run.right_hand");
-
             if (index < 0 && _state != null && TwoHands.Blocked(new[] { _state.Left, _state.Right }, h))
             {
                 string gunName = TwoHandGunNameBetween();
-                return new RouteHand { Name = hand, Line1 = Loc.T("nightrun.run.two_handed"), Blocked = true,
+                return new RouteHand { Blocked = true,
                     BlockText = Loc.T("nightrun.battle.hand_two", gunName), Tip = Loc.T("nightrun.battle.two_hand_tip", gunName) };
             }
-            if (index < 0) return new RouteHand { Name = hand, Line1 = Loc.T("nightrun.run.empty_hand"),
-                BlockText = Loc.T("nightrun.battle.hand_empty", Weapons.Melee("unarmed", WeaponClass.Unarmed, Cfg).Damage) };
+            if (index < 0) return new RouteHand { BlockText = Loc.T("nightrun.battle.hand_empty", Weapons.Melee("unarmed", WeaponClass.Unarmed, Cfg).Damage) };
             HandOption o = _carried.Options[index];
             HeldItem held = _state != null ? _state.Hand(h) : null;
-            string detail = o.IsGun ? GunLine(o.Held) : GameBridge.HandDetail(o, held);
-            var rh = new RouteHand { Name = hand, Line1 = o.Name, Line2 = detail, Held = held };
+            var rh = new RouteHand { Held = held };
             rh.BlockText = HandBlockText(o.Name, held);
             if (o.IsGun && held != null && held.Weapon != null && held.Weapon.IsGun)
             {

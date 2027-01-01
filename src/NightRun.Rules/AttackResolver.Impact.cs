@@ -82,13 +82,17 @@ namespace NightRun.Rules
             b.Tape?.Release(t, HeldPart.Hurt | HeldPart.Aim | HeldPart.Mask);
             b.Emit(EventType.Damaged, t.Id, p.Blocked, p.ToHp, t.Pos, t.Pos);
             OwnHurt.Settle(b, t, p.Told);
-            if (p.Told == null || !p.Told.Gone) host.AfterHpLoss(t);
+            bool gone = p.Told != null && p.Told.Gone;
+            if (!gone) host.AfterHpLoss(t);
             NoteDown(b, credit, t, h.Weapon);
             if (_gun != null) _gun.Hit(t, h.Cause.Pellets, p.ToHp);
-            if (p.ToHp <= 0) return;
-            if (d.BleedOnHurt && !t.Down) StartBleed(b, t);
-            if (!h.HoldShout) host.Shout(t, h.Cls, h.Silent, credit);
-            if (p.Told == null || !p.Told.Gone) HurtNews.Tell(b, t, p.ToHp, h.Cause, h.Weapon);
+            if (p.ToHp > 0)
+            {
+                if (d.BleedOnHurt && !t.Down) StartBleed(b, t);
+                if (!h.HoldShout) host.Shout(t, h.Cls, h.Silent, credit);
+                if (!gone) HurtNews.Tell(b, t, p.ToHp, h.Cause, h.Weapon);
+            }
+            if (!gone) StruckNews.Tell(b, t, p.ToHp, h);
         }
 
 
@@ -385,7 +389,7 @@ namespace NightRun.Rules
             ArmorStrike strike = cuts ? ArmorDefs.MeleeClassStrike(h.Cls, b.Cfg) : default(ArmorStrike);
             if (h.Wear > 0) strike = ArmorStrike.Of(strike.Pierce, strike.Tear + h.Wear, strike.Ap);
             ArmorCutResult cut = cuts ? AttackMath.Cut(b, p.Rule.Guard, p.Target, DamageCalc.Of(h.Dmg).Pct(s.DmgPct), strike, null, AttackMath.NotPellets) : new ArmorCutResult(h.Dmg, 0, -1);
-            return new Blow(cut, h.Cls, false, false, 1, h.Quiet, strike, false, null, new HitSource(s.By, h.From, h.Area, 0));
+            return new Blow(cut, h.Cls, false, false, 1, h.Quiet, strike, false, null, new HitSource(s.By, h.From, h.Area, 0), 100);
         }
 
 

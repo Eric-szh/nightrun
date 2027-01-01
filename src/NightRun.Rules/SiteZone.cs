@@ -34,6 +34,8 @@ namespace NightRun.Rules
 
         public string Swap;
 
+        public string[] Ambush;
+
 
         public int? Ambient;
         public SceneLight[] Lights;

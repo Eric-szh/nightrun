@@ -558,6 +558,7 @@ namespace NightRun.Rules
         public bool PerkGunShy;
         public bool PerkShed;
         public int GrudgeNode = -1;
+        public bool GrudgeAllies;
 
         public int ChallengeCap = int.MaxValue;
 

@@ -59,6 +59,8 @@ namespace NightRun
 
         internal static AmbushKind? DevAmbushNext;
 
+        internal static int? DevAmbushPack;
+
 
 
 
@@ -203,12 +205,6 @@ namespace NightRun
             StartAmbush(p);
         }
 
-        private static bool KindAllowed(string siteId, AmbushKind k)
-        {
-
-            return Corridors.Has(siteId, AmbushKind.Question) || Corridors.Has(siteId, k);
-        }
-
         private static string AmbushText(string siteId, AmbushKind k)
         {
             SiteDef site = Sites.ById(siteId);
@@ -273,16 +269,13 @@ namespace NightRun
             }
             else
             {
-                st.Kind = RouteNet.PickKind(site, st.Score, rng, Cfg, out probs);
-                if (p.ForceKind.HasValue)
-                {
-                    if (KindAllowed(site, p.ForceKind.Value)) st.Kind = p.ForceKind.Value;
-                    else ProbeLog.Line("[截击] 开发开关要的类型 " + p.ForceKind.Value + " 这个地点不出，照抽的 " + st.Kind);
-                }
-                st.Room = Corridors.Roll(site, st.Kind, rng, Cfg);
+                st.Room = Corridors.Caught(_route, site, st.A, st.B, st.Score, rng, Cfg, out probs, p.ForceKind, NightRunMod.Dev ? DevAmbushPack : null);
+                DevAmbushPack = null;
+                st.Kind = st.Room.Kind;
+                if (p.ForceKind.HasValue && p.ForceKind.Value != st.Kind) ProbeLog.Line("[截击] 开发开关要的类型 " + p.ForceKind.Value + " 这里不出，照抽的 " + st.Kind);
                 if (NightRunMod.Dev && DevCorridorIndex.HasValue)
                 {
-                    st.Room = Corridors.Build(site, DevCorridorIndex.Value, st.Kind, st.Room.People);
+                    st.Room = Corridors.Build(site, DevCorridorIndex.Value, st.Kind, st.Room.People, zone: Corridors.SegZone(_route, st.A, st.B), pack: st.Room.Pack);
                     ProbeLog.Line("[截击] 开发开关：过道房定成第 " + DevCorridorIndex.Value + " 张");
                     DevCorridorIndex = null;
                 }
@@ -330,12 +323,12 @@ namespace NightRun
             if (ui == null) { RoomEntry.Corridor(st); return; }
             Route route = _route;
             ProbeLog.Line("[过场] 黑屏进过道房");
-            ui.StartBlackscreenSequence(true, () =>
+            ThroughBlack(ui, () =>
             {
                 if (_move.Amb != st || _route != route || !RouteView.IsOpen) { ProbeLog.Line("[过场] 全黑时截住已经不作数，不进过道房"); return; }
                 ProbeLog.Try("黑屏中进过道房", () => RoomEntry.Corridor(st));
                 ProbeLog.Flush();
-            }, () => ProbeLog.Line("[过场] 淡出完"), FadeDark, FadeSeconds);
+            });
         }
 
 

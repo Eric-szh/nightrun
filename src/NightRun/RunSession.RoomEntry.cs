@@ -50,17 +50,10 @@ namespace NightRun
             }
 
 
-            private static string ZoneTo(AmbushState st)
-            {
-                int to = st.B >= 0 ? st.B : st.A;
-                return to >= 0 ? _route.Nodes[to].Zone : null;
-            }
-
-
             internal static void Corridor(AmbushState st)
             {
                 RoomBegin("进过道", st.Node, st.A + "到" + st.B + "|闸" + st.Gate + (st.Node != null ? "|再进" : ""));
-                if (st.Node != null) st.Node.Zone = ZoneTo(st);
+                if (st.Node != null) st.Node.Zone = Corridors.SegZone(_route, st.A, st.B);
                 var e = new EntryRun { St = st, N = st.Node, F = new EntryFacts(true, st.Gate >= 0, false, false, st.Node != null, false) };
                 e.R = EntryRules.Of(e.F);
                 Run(e, "进过道");
@@ -313,7 +306,7 @@ namespace NightRun
                         AmbushState st = e.St;
                         n = new RouteNode { Id = CorridorIdBase - _corridorSeq++, Layer = -1, Kind = RoomKind.Sneak, Danger = Corridors.Danger(st.Kind), Layout = st.Room.Layout };
                         e.N = n;
-                        n.Zone = ZoneTo(st);
+                        n.Zone = Corridors.SegZone(_route, st.A, st.B);
                         st.Node = n;
                         _route.CorridorVisits[Corridors.SegKey(st.A, st.B)] = new CorridorVisit { Kind = st.Kind, Room = st.Room, Node = n };
                         return true;

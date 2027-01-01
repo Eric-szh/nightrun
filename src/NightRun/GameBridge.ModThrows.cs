@@ -71,12 +71,12 @@ namespace NightRun
                 int rounds = d.SmokeRoundsOf(cfg);
                 TipLine(b, Loc.TN("nightrun.tip.smoke_rounds", rounds, rounds));
                 TipNote(b, Loc.T("nightrun.tip.smoke_note"));
-                TipNote(b, Loc.T("nightrun.tip.smoke_seen", cfg.SmokeSeenLo, cfg.SmokeSeenHi));
+                TipNote(b, Loc.T("nightrun.tip.smoke_seen", AlertTip(AlertSource.Smoke, cfg.SmokeSeenLo), AlertTip(AlertSource.Smoke, cfg.SmokeSeenHi)));
             }
             else
             {
                 TipLine(b, Loc.T("nightrun.tip.junk_who", cfg.JunkHearRadius));
-                TipNote(b, Loc.T("nightrun.tip.junk_alert", cfg.JunkAlertLo, cfg.JunkAlertHi));
+                TipNote(b, Loc.T("nightrun.tip.junk_alert", AlertTip(AlertSource.Junk, cfg.JunkAlertLo), AlertTip(AlertSource.Junk, cfg.JunkAlertHi)));
             }
         }
 

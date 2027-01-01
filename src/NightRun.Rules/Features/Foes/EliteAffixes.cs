@@ -36,6 +36,9 @@ namespace NightRun.Rules
 
         public bool Gives(EliteAffix a) { return (_gives & 1u << (int)a) != 0; }
 
+
+        internal bool FitsTrip(AffixTrip trip) { return !NeedsAlly || trip.Allies.Length > 0; }
+
         private EliteAffixDef(string source, string name) : base(source, name, "精锐词条") { Gunner = Melee = true; }
 
         private static readonly FieldTable<EliteAffixDef> Table = new FieldTable<EliteAffixDef>(
@@ -91,7 +94,7 @@ namespace NightRun.Rules
 
         internal static EliteAffixDef[] Pool(bool gunner, ICollection<string> taken, AffixTrip trip)
         {
-            return Array.FindAll(All, d => (taken == null || !taken.Contains(d.Key)) && (gunner ? d.Gunner : d.Melee) && (!d.NeedsAlly || trip.Allies.Length > 0));
+            return Array.FindAll(All, d => (taken == null || !taken.Contains(d.Key)) && (gunner ? d.Gunner : d.Melee) && d.FitsTrip(trip));
         }
     }
 }

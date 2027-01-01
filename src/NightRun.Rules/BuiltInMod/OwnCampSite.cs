@@ -104,7 +104,7 @@ namespace NightRunBuiltIn
                 new Row
                 {
                     { "id", Wild }, { "name", "nightrun.camp.zone_wild" }, { "color", "#C87145" }, { "tiles", "nr_ruin" }, { "spotted", false }, { "deaths", false }, { "lookout", false }, { "alarm", false },
-                    { "armed_swap", new[] { "thief", "thief_knife" } }, { "loot", WildLoot() },
+                    { "armed_swap", WildThieves }, { "ambush_who", new object[] { WildThieves, OwnCampWild.Dog, "rat" } }, { "loot", WildLoot() },
                 },
             };
         }
@@ -258,7 +258,10 @@ namespace NightRunBuiltIn
         }
 
 
-        private static Layout Thieves(string[] rows) { return Scatter((Layout)With(Drawn(WildLegend, Without(rows, "ro")), "extras", new[] { "thief", "thief_knife" })); }
+        private static readonly string[] WildThieves = { "thief", "thief_knife" };
+
+
+        private static Layout Thieves(string[] rows) { return Scatter((Layout)With(Drawn(WildLegend, Without(rows, "ro")), "extras", WildThieves)); }
 
         private static Layout Rats(string[] rows) { return (Layout)With(Drawn(WildLegend, Without(rows, "tk"), RatsFromHoles), "extras", "rat"); }
 

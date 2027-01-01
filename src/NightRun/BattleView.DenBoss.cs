@@ -154,11 +154,11 @@ namespace NightRun
 
 
 
-        private static void ChargeWaylayRow(Pos cell, int targetId, List<string> rows)
+        private static void WalkInWaylayRow(BattleAction a, List<string> rows)
         {
             DevChargeWaylay = "";
             if (_b == null || _b.IsOver) return;
-            string line = WaylayMarks(_b.WaylayPreviewTo(cell, _b.ChargeCellsOf(_b.Player), targetId), out int n);
+            string line = WaylayMarks(_b.WaylayPreviewTo(a.Cell, _b.WalkInCells(_b.Player, a.Type), a.TargetId), out int n);
             if (line != null) rows.Add("<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Bad) + ">" + line + "</color>");
             DevChargeWaylay = DevWaylayPreview;
             DevWaylayPreview = "";

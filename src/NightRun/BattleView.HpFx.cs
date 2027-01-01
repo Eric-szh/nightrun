@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -71,32 +72,46 @@ namespace NightRun
             if (ask != null && _b != null) ask();
         }
 
-        private static void HpAimClear() { _hpAim.Clear(); _hpAsk = null; }
+        private static void HpAimClear() { _hpAim.Clear(); _hpAsk = null; _hpHits.Clear(); _hpPellets.Clear(); }
+
+
+        private static readonly List<HitForecast> _hpHits = new List<HitForecast>();
+        private static readonly Dictionary<int, double> _hpPellets = new Dictionary<int, double>();
+
+
+        private static double MeanLossOn(int id, IEnumerable<HitForecast> his, Dictionary<int, double> pellets)
+        {
+            double shot;
+            pellets.TryGetValue(id, out shot);
+            return shot + his.Where(h => h.ByPellets == null).Sum(h => h.Odds * h.Plain.ToHp);
+        }
 
         private static void HpAimTell(BattleAction a, int[] aimed)
         {
             ActionForecast f = PlayScreen.Asked.Forecast(Mine(a));
+            _hpHits.AddRange(f.Hits);
+            foreach (KeyValuePair<int, double> kv in f.PelletLost) { double had; _hpPellets.TryGetValue(kv.Key, out had); _hpPellets[kv.Key] = had + kv.Value; }
+            var shot = new HashSet<int>();
             foreach (HitForecast h in f.Hits)
             {
-                if (h.SameBullet || Array.IndexOf(aimed, h.OnId) < 0 && (Array.IndexOf(aimed, h.ForId) < 0 || h.First < 0)) continue;
-                int lost = h.InRow;
-                if (h.ByPellets != null)
-                {
-                    double avg = 0;
-                    for (int k = 1; k < h.ByPellets.Length; k++) avg += h.PelletOdds[k] * h.ByPellets[k].ToHp;
-                    lost = (int)Math.Round(avg, MidpointRounding.AwayFromZero);
-                }
-                HpAimAdd(h.OnId, lost);
+                if (h.SameBullet || Array.IndexOf(aimed, h.OnId) < 0 && (Array.IndexOf(aimed, h.ForId) < 0 || h.First < 0 && h.ByPellets == null)) continue;
+                if (h.ByPellets != null) { shot.Add(h.OnId); shot.Add(h.ForId); }
+                else HpAimAdd(h.OnId, h.InRow);
             }
+
+            double lost;
+            foreach (int id in shot) if (f.PelletLost.TryGetValue(id, out lost)) HpAimShot(id, lost);
         }
 
 
 
 
-        private static void HpAimFan(ShotPreview v, Pos aim)
+        private static void HpAimFan(ShotPreview v)
         {
-            foreach (FanHit f in v.Fan) HpAimAdd(f.ShieldId > 0 ? f.ShieldId : f.UnitId, f.Pos == aim && v.Sneak ? v.SneakDamage : f.AvgDamage);
+            foreach (KeyValuePair<int, double> kv in v.FanLost) HpAimShot(kv.Key, kv.Value);
         }
+
+        private static void HpAimShot(int id, double lost) { HpAimAdd(id, (int)Math.Round(lost, MidpointRounding.AwayFromZero)); }
 
         private static void HpAimAdd(int id, int lost)
         {

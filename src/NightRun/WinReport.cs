@@ -78,7 +78,7 @@ namespace NightRun
         private static Camera CamOf(RectTransform rt)
         {
             Canvas cv = rt.GetComponentInParent<Canvas>();
-            return cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+            return WindowArea.CamOf(cv);
         }
 
         private static void Write(string name, float x, float y, float w, float h, string extra)

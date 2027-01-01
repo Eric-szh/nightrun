@@ -105,6 +105,9 @@ namespace NightRun.Rules
         }
 
 
+        public static bool Familiar(Route r, RouteEdge e) { return MidOk(r, e) && KnownSeg(r, e.A, e.B); }
+
+
 
 
 
@@ -428,12 +431,12 @@ namespace NightRun.Rules
 
 
 
-        public static AmbushKind PickKind(string siteId, AmbushScore s, Rng rng, RulesConfig c, out double[] probs)
+        public static AmbushKind PickKind(string siteId, AmbushScore s, Rng rng, RulesConfig c, out double[] probs, string zone = null)
         {
             probs = new double[4];
             var allowed = new bool[4];
             int kinds = 0, only = 0;
-            for (int i = 0; i < 4; i++) if (allowed[i] = Corridors.Has(siteId, (AmbushKind)i)) { kinds++; only = i; }
+            for (int i = 0; i < 4; i++) if (allowed[i] = Corridors.Has(siteId, (AmbushKind)i, zone)) { kinds++; only = i; }
             if (kinds == 1) { probs[only] = 1; return (AmbushKind)only; }
             double k = c.AmbushKindConst / 100.0;
             double[] score = { s.Alert, s.Fight + s.Shots + s.Alarm, k, k };

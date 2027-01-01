@@ -19,6 +19,7 @@ namespace NightRun.Rules
         Calibrated,
         CompactSight,
         Buckler,
+        Cqb,
         StaminaCap,
         Mod,
     }
@@ -37,6 +38,14 @@ namespace NightRun.Rules
 #if !NR_RELEASE
             DevTape.Adjusted(b, u, ap, stamina, freeSteps, why);
 #endif
+        }
+
+
+        internal static void GiveSteps(Battle b, Unit u, int cells, ApWhy why)
+        {
+            cells = b.StepCells(u, cells);
+            Adjust(b, u, 0, 0, cells, why);
+            b.Emit(EventType.FreeStep, u.Id, 0, u.FreeSteps, u.Pos, u.Pos);
         }
 
 

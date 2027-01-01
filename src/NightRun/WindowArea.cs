@@ -79,6 +79,15 @@ namespace NightRun
 
 
 
+        public static void OfOrParent(RectTransform win, RectTransform parent, out float ax, out float ay, out float aw, out float ah)
+        {
+            if (Of(win, out ax, out ay, out aw, out ah)) return;
+            ax = 0f; ay = 0f; aw = parent.rect.width; ah = parent.rect.height;
+        }
+
+
+
+
 
 
         public static bool FitInGameArea(RectTransform win, float margin)
@@ -122,10 +131,14 @@ namespace NightRun
 
         private static Camera CamOf(Transform t)
         {
-            Canvas c = t != null ? t.GetComponentInParent<Canvas>() : null;
-            if (c == null) return null;
-            Canvas r = c.rootCanvas;
-            return r.renderMode == RenderMode.ScreenSpaceOverlay ? null : r.worldCamera;
+            return CamOf(t != null ? t.GetComponentInParent<Canvas>() : null);
+        }
+
+
+        internal static Camera CamOf(Canvas c)
+        {
+            Canvas r = c != null ? c.rootCanvas : null;
+            return r == null || r.renderMode == RenderMode.ScreenSpaceOverlay ? null : r.worldCamera;
         }
     }
 }

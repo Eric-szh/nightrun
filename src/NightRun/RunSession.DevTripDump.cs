@@ -255,6 +255,9 @@
 
 
 
+
+
+
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -278,6 +281,7 @@ namespace NightRun
             try { o.Add("DevAmbushLast=" + TddS(DevAmbushLast)); } catch (Exception e) { o.Add("DevAmbushLast=读不了 " + e.GetType().Name); }
             try { o.Add("DevAmbushNext=" + (DevAmbushNext.HasValue ? DevAmbushNext.Value.ToString() : "空")); } catch (Exception e) { o.Add("DevAmbushNext=读不了 " + e.GetType().Name); }
             try { o.Add("DevAmbushOff=" + (DevAmbushOff.HasValue ? DevAmbushOff.Value.ToString() : "空")); } catch (Exception e) { o.Add("DevAmbushOff=读不了 " + e.GetType().Name); }
+            try { o.Add("DevAmbushPack=" + (DevAmbushPack.HasValue ? DevAmbushPack.Value.ToString(CultureInfo.InvariantCulture) : "空")); } catch (Exception e) { o.Add("DevAmbushPack=读不了 " + e.GetType().Name); }
             try { o.Add("DevBarterGroundFull=" + DevBarterGroundFull.ToString()); } catch (Exception e) { o.Add("DevBarterGroundFull=读不了 " + e.GetType().Name); }
             try { o.Add("DevBigForceRoll=" + DevBigForceRoll.ToString()); } catch (Exception e) { o.Add("DevBigForceRoll=读不了 " + e.GetType().Name); }
             try { o.Add("DevBigLastLost=" + TddSeq(DevBigLastLost, tdE0 => TddS(tdE0))); } catch (Exception e) { o.Add("DevBigLastLost=读不了 " + e.GetType().Name); }

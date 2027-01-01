@@ -189,7 +189,7 @@ namespace NightRun
                     _t += 0.35f;
                     break;
                 case PonderKind.Point:
-                    Press(s.Cell != null ? "cell:" + s.Cell.Value.X + "," + s.Cell.Value.Y : s.What, null, s.Right);
+                    Press(s.Cell != null ? "cell:" + s.Cell.Value.X + "," + s.Cell.Value.Y : s.What, s.Right);
                     break;
                 case PonderKind.Tiles:
                     Tiles.Add(new KeyValuePair<float, List<Pos>>(_t, beat.Tiles));
@@ -246,8 +246,9 @@ namespace NightRun
             foreach (Match m in found)
             {
                 PonderBeat b = Show.Beats.Find(x => x.Step.As == m.Groups[1].Value);
-                HeldItem gun = b.Before.Find(Battle.HeroId).Hands[PonderMoves.GunHand];
-                rows.Add(new KeyValuePair<string, int>(AmmoKeys.Name(gun.Rounds), b.Count));
+                HeldItem used = b.Before.Find(Battle.HeroId).Hands[b.Acts.FindLast(a => !a.Filler).Do.Hand];
+                if (used == null) return null;
+                rows.Add(new KeyValuePair<string, int>(used.Weapon.IsGun ? AmmoKeys.Name(used.Rounds) : GameBridge.VanillaItemName(used.Weapon.Id), b.Count));
             }
             return rows;
         }
@@ -259,6 +260,7 @@ namespace NightRun
             int real = beat.Acts.FindAll(a => !a.Filler).Count, n = beat.Count - real;
             float pace = Mathf.Clamp(4f / real, 0.14f, 0.5f);
             PonderStep s = beat.Step;
+            int counted = Counts.Count;
             foreach (PonderAct act in beat.Acts)
             {
                 if (act.Filler) { Snap(act.After); continue; }
@@ -266,7 +268,7 @@ namespace NightRun
                 if (act.Enemy) { Attack(act, s, 0f); continue; }
                 if (act.Undo)
                 {
-                    if (s.Click) Press("button:undo", null);
+                    if (s.Click) Press("button:undo");
                     Snap(act.After);
                     _t += 0.6f;
                     continue;
@@ -277,30 +279,36 @@ namespace NightRun
                 {
                     case ActionType.Reload: Reload(s, act); break;
                     case ActionType.FireMode:
-                        if (s.Click) Press("button:mode", null);
+                        if (s.Click) Press("button:mode");
                         Snap(act.After);
                         _t += 0.4f;
                         break;
                     case ActionType.EndTurn:
-                        if (s.Click) Press("button:end", null);
+                        if (s.Click) Press("button:end");
                         Turns.Add(new PonderCue { At = _t, End = _t + 1.2f });
                         _t += 0.9f;
                         Attack(act, s, 0f);
                         break;
                     default:
-                        if (s.Click && s.What.StartsWith(PonderMoves.Button)) Press(s.What, null);
-                        if (s.Click && act.Do.Type == ActionType.Bolt) Press("button:bolt", null);
+                        if (s.Click) Press("button:" + s.What);
                         if (act.Do.Type == ActionType.Band) Bands.Add(new PonderBand { At = _t, End = _t + 2.5f, From = s.Cell.Value, Till = s.Cell2.Value });
                         if (s.Repeats && real > 1) Counts.Add(new PonderLine { At = _t, End = _t + pace, Text = Loc.T("nightrun.ponder.shot_n", n) });
                         Attack(act, s, real > 1 ? pace : 0f);
                         break;
                 }
             }
-            if (s.Repeats && real > 1) { Counts[Counts.Count - 1].End = _t + 0.8f; _t += 0.6f; }
+            if (Counts.Count > counted) { Counts[Counts.Count - 1].End = _t + 0.8f; _t += 0.6f; }
         }
 
-        private void Press(string where, string key, bool right = false)
+
+        private static readonly Dictionary<string, string> BarKeys = new Dictionary<string, string>
+        { { "button:aim", KeyBinds.Aim }, { "button:charge", KeyBinds.Charge }, { "button:undo", KeyBinds.Undo }, { "button:end", KeyBinds.EndTurn },
+          { "button:move", KeyBinds.Move }, { "button:intents", KeyBinds.Intents }, { "button:reload", KeyBinds.Reload } };
+
+        private void Press(string where, bool right = false)
         {
+            string key = null, bound;
+            if (BarKeys.TryGetValue(where, out bound)) key = KeyBinds.Name(bound);
             var p = new PonderPress { At = _t, Down = _t + Slide + 0.75f, Where = where, Key = key, Right = right };
             p.End = p.Down + 0.18f;
             Presses.Add(p);
@@ -320,12 +328,12 @@ namespace NightRun
                 _t += 0.6f;
             };
             if (!s.Click) { load(); return; }
-            Press("button:" + s.What, ammo ? null : KeyBinds.Name(KeyBinds.Reload));
+            Press("button:" + s.What);
             if (!ammo) { load(); return; }
             var menu = new PonderCue { At = _t, End = float.MaxValue };
             Menus.Add(menu);
             _t += 0.3f;
-            Action pick = () => { Press("menu:" + ModStats.RoundNames[(int)s.Rounds], null); menu.End = _t; load(); };
+            Action pick = () => { Press("menu:" + ModStats.RoundNames[(int)s.Rounds]); menu.End = _t; load(); };
             if (s.Slow == 0) { pick(); return; }
             _hungFor = s.Slow;
             _pick = pick;

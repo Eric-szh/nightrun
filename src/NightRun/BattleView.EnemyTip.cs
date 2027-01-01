@@ -173,6 +173,7 @@ namespace NightRun
             if (_b.IsShielded(u)) rows.Add(Lb(Loc.T("nightrun.card.tip_guard_label")) + Loc.T("nightrun.card.tip_guard", _b.Cfg.CardGuardCut));
             if (_b.IsNumb(u)) rows.Add(Lb(Loc.T("nightrun.card.tip_numb_label")) + Loc.T("nightrun.card.tip_numb", _b.Cfg.CardNumbCut));
             if (DazzledState.Now(u)) rows.Add(Loc.T("nightrun.skill.tip_dazzled", -StatLines.One("dazzle.off", Stat.Hit, new StatAsk(_b, Ways.Gun, u, null))));
+            if (FearState.LeftOn(u) > 0) rows.Add(Loc.T("nightrun.status.fear_tip", _b.FearPenalty(u)));
             AddLines(rows, WoundLines(u));
             return rows;
         }

@@ -297,7 +297,7 @@ namespace NightRun
             if (p == null) return;
             var e = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
             Canvas c = m.GetComponentInParent<Canvas>();
-            e.position = RectTransformUtility.WorldToScreenPoint(c.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.rootCanvas.worldCamera, m.position);
+            e.position = RectTransformUtility.WorldToScreenPoint(WindowArea.CamOf(c), m.position);
             e.scrollDelta = new Vector2(0f, 0.3f);
             _bfShows = RouteView.DevShows;
             for (int i = 0; i < 10; i++) p.OnScroll(e);

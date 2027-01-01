@@ -716,7 +716,7 @@ namespace NightRun
         private static UnityEngine.Camera CamOf(UnityEngine.RectTransform r)
         {
             UnityEngine.Canvas sc = r.GetComponentInParent<UnityEngine.Canvas>();
-            return sc != null && sc.rootCanvas.renderMode != UnityEngine.RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            return WindowArea.CamOf(sc);
         }
 
 

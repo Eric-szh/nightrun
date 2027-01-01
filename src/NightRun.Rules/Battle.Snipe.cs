@@ -59,7 +59,7 @@ namespace NightRun.Rules
         {
             var ahead = new List<Pos>();
             Pos v = DirUtil.ToVec(dir);
-            for (Pos c = u.Pos + v; ahead.Count < cells && Grid.Walkable(c) && !ClosedDoorAt(c) && !AlarmBlocks(c) && !BlockerAt(c); c = c + v)
+            for (Pos c = u.Pos + v; ahead.Count < cells && Grid.Walkable(c) && !ClosedDoorAt(c) && !AlarmBlocks(c) && !BlockerAt(c) && !FearState.Shies(this, u, c - v, c); c = c + v)
             {
                 ahead.Add(c);
                 if (ArmedTrapFor(u, c) != null) break;

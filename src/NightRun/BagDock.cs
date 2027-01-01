@@ -432,7 +432,7 @@ namespace NightRun
             RectTransform rt = bag.rectTransform;
             Canvas c = rt.GetComponentInParent<Canvas>();
             Canvas root = c != null ? c.rootCanvas : null;
-            Camera cam = root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
+            Camera cam = WindowArea.CamOf(root);
             Vector2 tl = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(Vector3.zero));
             Vector2 br = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(bag.widthPixels, -bag.heightPixels, 0f)));
             float minX = Mathf.Min(tl.x, br.x), maxX = Mathf.Max(tl.x, br.x), minY = Mathf.Min(tl.y, br.y), maxY = Mathf.Max(tl.y, br.y);
@@ -712,14 +712,14 @@ namespace NightRun
                 var c = new Vector3[4];
                 left.GetWorldCorners(c);
                 Canvas sc = left.GetComponentInParent<Canvas>();
-                Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(sc);
                 bottom = Screen.height - RectTransformUtility.WorldToScreenPoint(cam, c[0]).y;
             }
             if (bag == null || bag.rectTransform == null || !bag.IsVisible()) return "左边那块底边 " + Mathf.Round(bottom) + "（屏幕像素）；背包窗口收着";
             var bc = new Vector3[4];
             bag.rectTransform.GetWorldCorners(bc);
             Canvas bs = bag.rectTransform.GetComponentInParent<Canvas>();
-            Camera bcam = bs != null && bs.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? bs.rootCanvas.worldCamera : null;
+            Camera bcam = WindowArea.CamOf(bs);
             float top = Screen.height - RectTransformUtility.WorldToScreenPoint(bcam, bc[1]).y;
             clear = bottom <= top + 1f;
             return "左边那块底边 " + Mathf.Round(bottom) + "、背包窗口顶边 " + Mathf.Round(top) + "（屏幕像素，左上原点）" + (clear ? "，不叠" : "，叠了 " + Mathf.Round(bottom - top));

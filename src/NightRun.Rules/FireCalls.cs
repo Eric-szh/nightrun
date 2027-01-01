@@ -327,7 +327,7 @@ namespace NightRun.Rules
             Unit t = Person(v);
             if (t == null) return new Dictionary<string, object>(1) { { "targets", new int[0] } };
             AskedField();
-            Unit[] who = B.SweepOrder(By, First.Origin, t, Clamp(Num(a, "n", 1), 1, Math.Max(1, Math.Max(Held.Capacity, First.Shots))));
+            Unit[] who = B.SweepOrder(By, Held.Weapon, First.Origin, t, Clamp(Num(a, "n", 1), 1, Math.Max(1, Math.Max(Held.Capacity, First.Shots))));
             var ids = new int[who.Length];
             for (int i = 0; i < ids.Length; i++) ids[i] = who[i].Id;
             return new Dictionary<string, object>(1) { { "targets", ids } };

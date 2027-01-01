@@ -45,8 +45,10 @@ namespace NightRun.Rules
         public bool NodeOpen(int i)
         {
             if (Def.Nodes == null) return false;
-            return i == 0 || (i == 3 ? Full(1) || Full(2) : Full(0));
+            return NodeBefore[i].Length == 0 || Array.Exists(NodeBefore[i], Full);
         }
+
+        public static readonly int[][] NodeBefore = { new int[0], new[] { 0 }, new[] { 0 }, new[] { 1, 2 } };
         private bool Full(int i) { return NodeLevel(i) >= Def.Nodes[i].Max; }
 
 

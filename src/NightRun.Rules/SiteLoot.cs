@@ -378,7 +378,7 @@ namespace NightRun.Rules
 
         public static readonly Dictionary<string, int> Prices = WithAmmo(new Dictionary<string, int>
         {
-            { "scrap_metal", 10 }, { "junk", 3 }, { MeleeMods.BlackPaintId, MeleeMods.BlackPaintPrice }, { MeleeMods.QuickSheathId, MeleeMods.QuickSheathPrice },
+            { ScrapId, 10 }, { JunkId, 3 }, { MeleeMods.BlackPaintId, MeleeMods.BlackPaintPrice }, { MeleeMods.QuickSheathId, MeleeMods.QuickSheathPrice },
             { "nuts_metal", 14 }, { "wire", 16 }, { "printer_plastic", 12 }, { "toilet_paper", 25 }, { "paper_towel", 35 }, { "shampoo", 30 },
             { "water_filter", 25 }, { "cup_noodle", 20 }, { "processed_meat", 25 }, { "hemostatic_bandage_item", 16 }, { "topical_bandage_item", 16 }, { "bandage_item", 8 },
             { "gun_part", 25 }, { "common_electronic", 33 }, { "kotton_fabric", 65 }, { "kotton_fiber", 46 }, { "screwdriver", 25 }, { "wire_cutter", 40 },

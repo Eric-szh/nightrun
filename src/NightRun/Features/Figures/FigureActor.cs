@@ -7,10 +7,6 @@ using UnityEngine.UI;
 namespace NightRun
 {
 
-
-
-
-
     internal sealed class FigureLies : MonoBehaviour
     {
         private FigureLook _look; private MotionDef _fall; private bool _left; private Vector2 _foot; private float _unit;
@@ -35,6 +31,10 @@ namespace NightRun
         private double Heading { get { return _left ? 180 : 0; } }
         private FigureCel Lying(FigureView view) { return _look.Cel(_fall, _fall.Frames - 1, view, -1, null); }
     }
+
+
+
+
 
     internal sealed class FigureActor : MonoBehaviour
     {

@@ -1050,6 +1050,10 @@ namespace NightRun.Rules
                 case "DazzleRange": return c.DazzleRange;
                 case "DazzleHitPenalty": return c.DazzleHitPenalty;
                 case "DazzleYourHitBonus": return c.DazzleYourHitBonus;
+                case "FearHitPenalty": return c.FearHitPenalty;
+                case "FearBossHitPenalty": return c.FearBossHitPenalty;
+                case "FearRounds": return c.FearRounds;
+                case "FearBossRounds": return c.FearBossRounds;
                 case "TrapCost": return c.TrapCost;
                 case "TrapTakeCost": return c.TrapTakeCost;
                 case "StaminaMax": return c.StaminaMax;
@@ -1071,11 +1075,13 @@ namespace NightRun.Rules
                 case "VolleyBaseAp": return c.VolleyBaseAp;
                 case "CqbBaseAp": return c.CqbBaseAp;
                 case "VolleyStamina": return c.VolleyStamina;
+                case "SkillRepeatStamina": return c.SkillRepeatStamina;
                 case "VolleyHitPenalty": return c.VolleyHitPenalty;
                 case "TwinStrikeStamina": return c.TwinStrikeStamina;
                 case "TwinStrikeHitPenalty": return c.TwinStrikeHitPenalty;
                 case "CqbStamina": return c.CqbStamina;
-                case "CqbShotBonus": return c.CqbShotBonus;
+                case "CqbStepCells": return c.CqbStepCells;
+                case "CqbAwayCells": return c.CqbAwayCells;
                 case "PryCost": return c.PryCost;
                 case "PryStamina": return c.PryStamina;
                 case "PryCrashPain": return c.PryCrashPain;

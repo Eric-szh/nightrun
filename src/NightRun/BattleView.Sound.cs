@@ -196,7 +196,7 @@ namespace NightRun
         {
             if (DevShotTag == "" || (e.Type != EventType.ShotHit && e.Type != EventType.ShotMiss)) return;
             Pos stand = PosOf(e.UnitId), at = PosOf(e.TargetId);
-            float bx = (stand.X + e.From.X) * 0.5f, by = (stand.Y + e.From.Y) * 0.5f;
+            float bx = (float)Battle.MuzzleAt(stand.X, e.From.X), by = (float)Battle.MuzzleAt(stand.Y, e.From.Y);
             float rule = Mathf.DeltaAngle(Mathf.Atan2(at.Y - by, at.X - bx) * Mathf.Rad2Deg,
                                           Mathf.Atan2(e.EndY / 1000f - by, e.EndX / 1000f - bx) * Mathf.Rad2Deg);
             Vector2 a = FxAt(DevPath.From), end = FxEnd(DevPath), to = Chest(at);
@@ -218,7 +218,7 @@ namespace NightRun
 
         private static Vector2 ChestAt(float x, float y)
         {
-            return new Vector2(_ox + x * _cell + _cell * 0.5f, _oy + y * _cell + _cell * 0.45f);
+            return new Vector2(_ox + x * _cell + _cell * 0.5f, _oy + y * _cell + _cell * ShotSpot.ChestLine);
         }
 
 

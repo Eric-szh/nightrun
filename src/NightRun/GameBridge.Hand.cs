@@ -63,8 +63,6 @@ namespace NightRun
             catch (Exception) { return false; }
         }
 
-        private static string Signed(int v) { return v > 0 ? "+" + v : v.ToString(); }
-
 
         public static HandFx HandOfSlots(System.Collections.Generic.IEnumerable<GameItem> slots, RulesConfig cfg)
         {

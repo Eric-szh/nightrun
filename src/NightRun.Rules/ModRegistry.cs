@@ -139,8 +139,8 @@ namespace NightRun.Rules
         internal bool AllyTakes(Unit u, string state) { AllyDef d = u.IsAlly && u.Id != Battle.HeroId ? AllyOf(u.Kind) : null; return d == null || d.Takes(state); }
 
 
-
         public MarkKind MarkOf(string id) { foreach (MarkKind k in _marks) if (k.Id == id) return k; return null; }
+
         internal GroundKind GroundOf(string id) { foreach (GroundKind k in _grounds) if (k.Id == id) return k; return null; }
 
 

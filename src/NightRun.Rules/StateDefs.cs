@@ -64,6 +64,7 @@ namespace NightRun.Rules
             new StateDef(() => new SantaHatState(), false),
             new StateDef(() => new HookedState(Battle.HeroId), false),
             new StateDef(() => new NonShotState(), false),
+            new StateDef(() => new SkillUsesState(), false),
             new StateDef(AttackBreakState.Empty, false),
             new StateDef(() => new GunStatesState(), false),
             new StateDef(() => new RoomClearedState(), false),
@@ -73,6 +74,7 @@ namespace NightRun.Rules
             new StateDef(() => new SceneMarksState(), false),
             new StateDef(() => new AlertSpillState(0), false),
             new StateDef(StrodeState.Empty, false),
+            new StateDef(() => new FearState(0, 0), false),
         };
 
 

@@ -38,7 +38,7 @@ namespace NightRun
         private static List<RaycastResult> DevRay(RectTransform target, Vector2 local, out PointerEventData ped)
         {
             Canvas c = target.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             ped = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(cam, target.TransformPoint(local)), button = PointerEventData.InputButton.Left };
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(ped, hits);

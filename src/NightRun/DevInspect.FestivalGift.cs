@@ -336,29 +336,12 @@ namespace NightRun
         }
 
 
-        private static int GfScrollFestival()
-        {
-            string[] names = { Loc.T("nightrun.modcfg.festival"), Loc.T("nightrun.modcfg.festival_any") };
-            List<TMPro.TextMeshProUGUI> found = UnityEngine.Object.FindObjectsOfType<TMPro.TextMeshProUGUI>().Where(t => t.text != null && names.Any(n => t.text.Contains(n))).ToList();
-            UnityEngine.UI.ScrollRect sr = found.Count == 0 ? null : found[0].GetComponentInParent<UnityEngine.UI.ScrollRect>();
-            if (sr != null && sr.content != null)
-            {
-                UnityEngine.Canvas.ForceUpdateCanvases();
-                UnityEngine.RectTransform view = sr.viewport != null ? sr.viewport : (UnityEngine.RectTransform)sr.transform;
-                float top = sr.content.rect.yMax - sr.content.InverseTransformPoint(found[0].rectTransform.position).y;
-                float span = sr.content.rect.height - view.rect.height;
-                if (span > 0f) sr.verticalNormalizedPosition = 1f - UnityEngine.Mathf.Clamp01((top - view.rect.height / 2f) / span);
-            }
-            return names.Count(n => found.Any(t => t.text.Contains(n)));
-        }
-
-
         private static bool GfOnScreen(UnityEngine.RectTransform rt, UnityEngine.Transform top = null)
         {
             if (rt == null || !rt.gameObject.activeInHierarchy || rt.GetComponentsInParent<UnityEngine.CanvasGroup>().Any(g => g.alpha < 0.05f)) return false;
             UnityEngine.Canvas canvas = rt.GetComponentInParent<UnityEngine.Canvas>();
             if (canvas == null) return false;
-            UnityEngine.Camera cam = canvas.rootCanvas.renderMode == UnityEngine.RenderMode.ScreenSpaceOverlay ? null : canvas.rootCanvas.worldCamera;
+            UnityEngine.Camera cam = WindowArea.CamOf(canvas);
             var world = new UnityEngine.Vector3[4];
             rt.GetWorldCorners(world);
             UnityEngine.Vector2[] at = world.Select(c => UnityEngine.RectTransformUtility.WorldToScreenPoint(cam, c)).ToArray();
@@ -507,14 +490,13 @@ namespace NightRun
                     "长夜的设置窗口里看得到“节日内容”（勾着）和“节日内容不看日期”（没勾），字不出框、不压字", () =>
                     {
                         LoadedMod me = ModLoader.Mods == null ? null : ModLoader.Mods.FirstOrDefault(m => m != null && m.Manifest != null && m.Manifest.ID == NightRunMod.Id);
+                        ModSettingsTabs.Page = Array.IndexOf(ModSettings.Pages, ModSettings.NewItems);
                         cfgWin = me == null ? null : ModConfigWindow.Open(me);
                         if (cfgWin == null) { _ftBad.Add("设置窗口建不出来"); return "没开"; }
 
                         cfgWin.root.transform.SetParent(CustomUIManager.Instance.GetLayerRoot(CustomUIManager.LAYER_OVERLAY), false);
                         cfgWin.Center();
                         cfgWin.BringToFront();
-
-                        ModHelper.Delay(NightRunMod.Id, 0.1f, () => GfScrollFestival());
                         return "节日内容 " + (ModSettings.FestivalContent ? "勾" : "没勾") + "，不看日期 " + (ModSettings.FestivalAnyDate ? "勾" : "没勾");
                     }, () => { if (cfgWin != null) cfgWin.Close(); cfgWin = null; }, () =>
                     {

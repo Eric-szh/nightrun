@@ -308,12 +308,21 @@ namespace NightRun.Rules
         public static bool FromHoles(string id) { SiteDef s = ById(id); return s != null && s.ExtraFromHoles == true; }
 
 
+        public static SiteZone ZoneById(string siteId, string zone)
+        {
+            SiteDef s = ById(siteId);
+            if (s != null) foreach (SiteZone z in s.Zones) if (z.Id == zone) return z;
+            return null;
+        }
+
+
         public static SiteZone ZoneOf(string siteId, RouteNode n)
         {
             SiteDef s = ById(siteId);
             if (s == null || s.Zones.Length == 0 || n == null) return SiteZone.Whole;
             if (n.Zone == null && n.IsCorridor) return SiteZone.Whole;
-            foreach (SiteZone z in s.Zones) if (z.Id == n.Zone) return z;
+            SiteZone found = ZoneById(siteId, n.Zone);
+            if (found != null) return found;
             throw new System.InvalidOperationException(siteId + " 的 #" + n.Id + " 不在哪一块里：" + (n.Zone ?? "空"));
         }
 

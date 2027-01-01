@@ -48,7 +48,7 @@ namespace NightRun.Rules
         }
 
 
-        internal static AttackSpec Second(Battle b, Unit by, int hand, Unit t, bool cut, int nth) { return Ours(by, AtUnit(b, by, hand, t, GunUse.Plain), null, cut ? b.Cfg.CqbShotBonus : 0, 100, nth); }
+        internal static AttackSpec Second(Battle b, Unit by, int hand, Unit t, int nth) { return Ours(by, AtUnit(b, by, hand, t, GunUse.Plain), null, 0, 100, nth); }
 
 
         internal static AttackSpec Watch(Battle b, Unit by, Unit t, int hand) { return Reply(by, AtUnit(b, by, hand, t, GunUse.Watch), -WatchStance.Penalty(by, b.Cfg)); }

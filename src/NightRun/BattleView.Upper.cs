@@ -54,43 +54,17 @@ namespace NightRun
             Ambient = new Color(Ambient.r * z.r, Ambient.g * z.g, Ambient.b * z.b, Ambient.a);
         }
 
-        private sealed class UpZone
-        {
-            public Color Base;
-            public Color Lit;
-            public Color Card;
-            public string[] Props;
-            public string[] Furniture;
-            public string[] Wall;
-        }
-
         private static readonly Color DimK = new Color(0.88f, 0.87f, 0.88f, 1f);
 
-
-        private static readonly Dictionary<string, UpZone> UpZones = new Dictionary<string, UpZone>
-        {
-            { "ser", new UpZone { Base = new Color(0.92f, 0.87f, 0.81f), Lit = new Color(1.07f, 1.03f, 0.93f), Card = new Color32(48, 31, 33, 255), Props = new[] { "pdrink", "plamp" }, Furniture = new[] { "pchair" }, Wall = new[] { "shelf", "neon" } } },
-            { "med", new UpZone { Base = new Color(0.84f, 0.90f, 0.92f), Lit = new Color(0.97f, 1.05f, 1.08f), Card = new Color32(27, 40, 46, 255), Props = new[] { "iv", "cart", "oxy", "plant" }, Wall = new[] { "aid", "xray" } } },
-            { "sec", new UpZone { Base = new Color(0.94f, 0.87f, 0.74f), Lit = new Color(1.10f, 1.03f, 0.84f), Card = new Color32(44, 41, 23, 255), Props = new[] { "prope", "prack" }, Furniture = new[] { "pmon" }, Wall = new[] { "monitor", "board" } } },
-            { "eng", new UpZone { Base = new Color(0.97f, 0.85f, 0.72f), Lit = new Color(1.13f, 0.99f, 0.80f), Card = new Color32(52, 35, 21, 255), Props = new[] { "pspool", "ptool", "pgen" }, Wall = new[] { "fuse", "tools" } } },
-            { "lobby", new UpZone { Base = new Color(0.95f, 0.92f, 1.00f), Lit = new Color(1.10f, 1.06f, 1.12f), Card = new Color32(42, 36, 56, 255), Props = new[] { "pbust", "plant" }, Furniture = new[] { "psofa", "pdesk" }, Wall = new[] { "painting", "clock" } } },
-        };
+        private static UpperZone Zone { get { return UpperZones.Drawn(RoomLook); } }
 
 
-        internal static string UpperZone(string look)
-        {
-            if (string.IsNullOrEmpty(look)) return "lobby";
-            string z = look.StartsWith("upper_") ? look.Substring(6) : look;
-            if (z.EndsWith("_out")) z = z.Substring(0, z.Length - 4);
-            return UpZones.ContainsKey(z) ? z : "lobby";
-        }
-
-        private static UpZone Zone { get { return UpZones[UpperZone(RoomLook)]; } }
+        private static Color Tone(float[] c) { return new Color(c[0], c[1], c[2], 1f); }
 
 
         internal static Color UpperAmbient(string look)
         {
-            Color b = UpZones[UpperZone(look)].Base;
+            Color b = Tone(UpperZones.Drawn(look).Base);
             return new Color(b.r * DimK.r, b.g * DimK.g, b.b * DimK.b, 1f);
         }
 
@@ -99,7 +73,7 @@ namespace NightRun
         {
             RoomTheme t = RoomThemes.Find(themeId);
             if (t == null || t.Look.Length == 0) return null;
-            return UpZones[UpperZone(t.Look)].Card;
+            return Ui.Rgb(UpperZones.Drawn(t.Look).Card);
         }
 
 
@@ -140,7 +114,7 @@ namespace NightRun
 
         private static Sprite UpperWallFront(int x)
         {
-            return Art.Get("nr_up_front_" + UpperZone(RoomLook) + (((x % 3) + 3) % 3));
+            return Art.Get("nr_up_front_" + Zone.Id + (((x % 3) + 3) % 3));
         }
 
 
@@ -188,7 +162,7 @@ namespace NightRun
 
         internal static string DevUpperInfo()
         {
-            return "区 " + (InUpper ? UpperZone(RoomLook) : "（不在上层区）") + "，地板合成 " + (_upRoomTex != null && _upTexFor == _b ? "是" : "否")
+            return "区 " + (InUpper ? Zone.Id : "（不在上层区）") + "，地板合成 " + (_upRoomTex != null && _upTexFor == _b ? "是" : "否")
                 + "，环境光 " + Ambient + "，画过的门 " + string.Join("、", new List<string>(_upDoorKeys).ToArray()) + "，" + DevPropInfo() + "，" + DevDecorInfo();
         }
 
@@ -350,7 +324,7 @@ namespace NightRun
                 if (_upRoomTex != null) UnityEngine.Object.Destroy(_upRoomTex);
                 _upRoomTex = UpperRoom(UpperBase(0, 0, g.W, g.H), 0, 0).ToTexture(false);
                 _upTexFor = PlayScreen.Truth; _upTexKey = RoomLook;
-                ProbeLog.Line("[上层区] 地板 " + UpperZone(RoomLook) + " 铺 " + g.W + "×" + g.H + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
+                ProbeLog.Line("[上层区] 地板 " + Zone.Id + " 铺 " + g.W + "×" + g.H + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
             }
             Raw(_floorLayer, _upRoomTex, _ox, _oy, g.W * _cell, g.H * _cell, Ambient * UpFloorTint);
         }
@@ -482,7 +456,7 @@ namespace NightRun
         private static List<Glow> UpperGlows()
         {
             Grid g = _b.Grid;
-            Color lit = Zone.Lit;
+            Color lit = Tone(Zone.Lit);
             var l = new List<Glow>();
             for (int y = 1; y < g.H; y++)
                 for (int x = 1; x < g.W; x++)

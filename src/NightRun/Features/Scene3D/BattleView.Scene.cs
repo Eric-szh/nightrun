@@ -17,8 +17,9 @@ namespace NightRun
         private sealed class BoardScene
         {
             internal const float WallHigh = 3f, BodyScale = 1.4f;
+            internal const float WallFar = 6.5f;
             private const float RingIn = 0.3f;
-            private const int PlateRows = 3;
+            private const int PlateRows = 7;
             private const float SeamHigh = 1f / 48f;
             private static readonly Color SeamDark = new Color(0.10f, 0.09f, 0.13f), SeamLight = new Color(0.24f, 0.23f, 0.28f);
             private const int OutReach = 6;
@@ -59,6 +60,15 @@ namespace NightRun
 
             internal Func<Pos, float> Grows;
 
+            internal float WallTop = WallHigh;
+
+            internal Func<bool> SeeThrough;
+
+            internal Func<Pos, float> Glass;
+            private Pos _drawing;
+            private const float GlassLeft = 0.3f, RimHigh = 0.03f;
+            private static readonly Color Rim = new Color(0.82f, 0.86f, 1f);
+
 
             internal Func<Pos, bool, Color> Mark;
 
@@ -86,8 +96,7 @@ namespace NightRun
 
             internal BoardScene()
             {
-                Canvas canvas = _window.GetComponentInParent<Canvas>().rootCanvas;
-                Camera cam = canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(_window.GetComponentInParent<Canvas>());
                 var corner = new Vector3[4];
                 _window.GetWorldCorners(corner);
                 Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, corner[0]), b = RectTransformUtility.WorldToScreenPoint(cam, corner[2]);
@@ -370,12 +379,12 @@ namespace NightRun
                 foreach (Spot s in _spots)
                 {
                     var foot = new Vector3(s.X + 0.5f, 0f, -s.Y - 0.5f);
-                    float shows = ShowsNow(s, false), props = ShowsNow(s, true);
+                    float shows = ShowsNow(s.At, false), props = ShowsNow(s.At, true);
                     _scene.Pile(foot);
                     if (Mark != null) _scene.Mark = Mark(s.At, false);
                     _lit = shot.Lit(foot) * s.Dim;
                     if (s.Ring && (shows *= Mathf.Clamp01(_m / RingIn)) <= 0f) continue;
-                    if (!shot.OnBoard && (s.Wall || s.Door)) Walls(s, shows);
+                    if (!shot.OnBoard && (s.Wall || s.Door)) Walls(s, shows * Seen(s.At));
                     for (int i = 0; i < s.Bits.Count; i++)
                     {
                         Bit b = s.Bits[i];
@@ -387,7 +396,16 @@ namespace NightRun
                             if (Mark != null) _scene.Mark = Mark(s.At, false);
                         }
                         else if (shot.OnBoard) { if (!b.Low) Card(b, foot, 1f); }
-                        else if ((b.Kind == StandKind.Card ? props : shows) > 0f) Stand(b, s, foot, b.Kind == StandKind.Card ? props : shows);
+                        else
+                        {
+                            float seen = b.Kind == StandKind.Card ? props : HungAbove(b, s) ? ShowsNow(new Pos(s.X, s.Y - 1), false) * Seen(new Pos(s.X, s.Y - 1)) : shows;
+                            if (seen <= 0f) continue;
+
+                            bool skin = HungAbove(b, s) || b.Kind == StandKind.Box || b.Solid != null;
+                            if (skin) _scene.Fade = seen;
+                            Stand(b, s, foot, skin ? 1f : seen);
+                            _scene.Fade = 1f;
+                        }
                     }
                 }
                 if (Also != null && !shot.OnBoard) { if (Mark != null) _scene.Mark = Color.black; Also(_scene); }
@@ -399,7 +417,14 @@ namespace NightRun
 
             private Color Shaded(ref Bit b, float k, float alpha = 1f) { Color c = Now(ref b); return new Color(c.r * k, c.g * k, c.b * k, c.a * alpha); }
 
-            private float ShowsNow(Spot s, bool prop) { return Shows != null && !_shot.OnBoard ? Shows(s.At, prop) : 1f; }
+            private float ShowsNow(Pos at, bool prop) { return Shows != null && !_shot.OnBoard ? Shows(at, prop) : 1f; }
+
+            private float GlassAt(Pos wall) { return Glass != null && !_shot.OnBoard ? Glass(wall) : 0f; }
+
+            private float Seen(Pos wall) { return Mathf.Lerp(1f, GlassLeft, GlassAt(wall) * _m); }
+
+
+            private static bool HungAbove(Bit b, Spot s) { return !s.Wall && !s.Door && (b.Kind == StandKind.Wall || b.Kind == StandKind.Lamp) && b.C.y <= s.Y + 0.02f; }
 
             private void Stand(Bit b, Spot s, Vector3 foot, float shows)
             {
@@ -414,6 +439,11 @@ namespace NightRun
                 }
                 else if (b.Kind == StandKind.Flat || onWall && b.Plain && Now(ref b).a < 0.99f) Lie(b, 0f, 0f, Shaded(ref b, _lit, shows));
                 else if (onWall) return;
+                else if (HungAbove(b, s))
+                {
+                    float grow = GrowAt(new Pos(s.X, s.Y - 1));
+                    if (grow >= 0f && _shot.Sees(new Vector3(b.A.x, 0f, -s.Y), Vector3.back)) OnFront(b, s.Y, grow, Shaded(ref b, _lit, shows));
+                }
                 else
                 {
                     if (b.Solid != null)
@@ -423,6 +453,16 @@ namespace NightRun
                     if (fade > 0f) Card(b, new Vector3(b.Whole.center.x, 0f, foot.z), shows * fade, tall: Mathf.Lerp(1f, s.Stretch, _m));
                 }
             }
+
+            private float GrowAt(Pos wall) { return Grows != null ? Grows(wall) : 1f; }
+
+
+            private void OnFront(Bit b, float foot, float grow, Color c)
+            {
+                float up = b.Kind == StandKind.Lamp ? HungAt * grow * Mathf.SmoothStep(0f, 1f, _m) : 0f;
+                Upright(new Vector3(b.A.x, foot - b.C.y + up, -foot), new Vector3(b.B.x - b.A.x, 0f, 0f), 0f, b.C.y - b.A.y, b.C.y - b.A.y, b, c);
+            }
+            private const float HungAt = 0.75f;
 
 
             private void Lie(Bit b, float high, float lift, Color c, Vector3 aside = default(Vector3))
@@ -497,13 +537,16 @@ namespace NightRun
             private void Walls(Spot s, float shows)
             {
                 if (shows <= 0f) return;
+                _scene.Fade = shows;
+                shows = 1f;
+                _drawing = s.At;
                 var corner = new Vector3(s.X, 0f, -s.Y - 1f);
-                if (s.Bits.Count == 0 && !Faces(s, 0, 1, corner, Vector3.back) && !Faces(s, 1, 0, corner + Vector3.right, Vector3.right) && !Faces(s, -1, 0, corner, Vector3.left) && !Faces(s, 0, -1, corner + Vector3.forward, Vector3.forward)) return;
+                if (s.Bits.Count == 0 && !Faces(s, 0, 1, corner, Vector3.back) && !Faces(s, 1, 0, corner + Vector3.right, Vector3.right) && !Faces(s, -1, 0, corner, Vector3.left) && !Faces(s, 0, -1, corner + Vector3.forward, Vector3.forward) && GlassAt(s.At) == 0f) { _scene.Fade = 1f; return; }
                 Sprite top, front; Color tint; bool flip;
                 WallArt(s.X, s.Y, out top, out front, out tint, out flip);
                 Bit face = Slab(0f, 0f, WallLift, front, Raised(tint) * Ambient, flip), door = default(Bit);
                 var plates = new Bit[PlateRows];
-                for (int i = 0; i < PlateRows; i++)
+                for (int i = 0; i < Mathf.CeilToInt(WallTop - WallLift); i++)
                 {
                     Color dark; bool turned;
                     Sprite plate = WallPlate(s.X, s.Y, i, out dark, out turned);
@@ -516,7 +559,7 @@ namespace NightRun
                     shut = !_b.Doors.First(d => d.Pos == s.At).Open;
                     door = Slab(0f, 0f, leaf.rect.height / leaf.rect.width, leaf, Raised(Color.white) * Ambient);
                 }
-                float grow = Mathf.SmoothStep(0f, 1f, _m) * (Grows != null ? Grows(s.At) : 1f), high = grow < 0f ? WallLift * (1f + grow) : Mathf.Lerp(WallLift, WallHigh, grow), z = -s.Y - 1f, bright = _lit * Mathf.Lerp(1f, 2.2f, _m);
+                float high = HighOf(s.At), z = -s.Y - 1f, bright = _lit * Mathf.Lerp(1f, 2.2f, _m);
                 bool across = !s.Door || SideWalled(s.X, s.Y), frontOpen = Edge(s.X, s.Y + 1, new Vector3(s.X, 0f, z), Vector3.right, Vector3.back, high, face, plates, door, shut, bright, shows);
                 Edge(s.X + 1, s.Y, new Vector3(s.X + 1f, 0f, z), Vector3.forward, Vector3.right, high, face, plates, door, shut, bright * 0.86f, shows);
                 Edge(s.X - 1, s.Y, new Vector3(s.X, 0f, z + 1f), Vector3.back, Vector3.left, high, face, plates, door, shut, bright * 0.86f, shows);
@@ -528,9 +571,16 @@ namespace NightRun
                     if (b.Tex == _outTex) Lie(b, 0f, 0f, Shaded(ref b, 1f, shows * Mathf.Clamp01(1f - _m / RingIn)));
                     else if (across && (s.Door || b.C.y <= s.Y + 0.6f)) Lie(b, high, WallLift, Shaded(ref b, _lit * Mathf.Lerp(1f, 0.55f, _m), shows));
                     else if (across && frontOpen && high >= WallLift && b.Tex != front.texture)
-                        Upright(new Vector3(b.A.x, s.Y + 1f - b.C.y, z), new Vector3(b.B.x - b.A.x, 0f, 0f), 0f, b.C.y - b.A.y, b.C.y - b.A.y, b, Shaded(ref b, bright * Raised(Color.white).r, shows));
+                        OnFront(b, s.Y + 1f, GrowAt(s.At), Shaded(ref b, bright * Raised(Color.white).r, shows));
                 }
                 if (s.Ring || s.Wall || shut) Holes(s.At, shows);
+                _scene.Fade = 1f;
+                float glass = GlassAt(s.At) * _m;
+                if (glass <= 0f) return;
+                Outline(s, 0, 1, new Vector3(s.X, 0f, z), Vector3.right, Vector3.back, high, glass);
+                Outline(s, 1, 0, new Vector3(s.X + 1f, 0f, z), Vector3.forward, Vector3.right, high, glass);
+                Outline(s, -1, 0, new Vector3(s.X, 0f, z + 1f), Vector3.back, Vector3.left, high, glass);
+                Outline(s, 0, -1, new Vector3(s.X + 1f, 0f, z + 1f), Vector3.left, Vector3.forward, high, glass);
             }
 
 
@@ -550,7 +600,34 @@ namespace NightRun
             }
 
 
-            private bool Faces(Spot s, int dx, int dy, Vector3 foot, Vector3 outward) { return !Tall(s.X + dx, s.Y + dy, s.Door) && _shot.Sees(foot, outward); }
+            private void Outline(Spot s, int dx, int dy, Vector3 foot, Vector3 along, Vector3 outward, float high, float glass)
+            {
+                if (SameGlass(s.X + dx, s.Y + dy, s)) return;
+
+                float thick = RimHigh * Mathf.Clamp(_shot.Project(foot + along * 0.5f + Vector3.up * high).z, 0.15f, 1f);
+                Line(foot + Vector3.up * high, along, -thick, 0f, Rim, _lit * 1.3f, 0.6f * glass);
+                if (!_shot.Sees(foot, outward)) return;
+                Line(foot, along, 0f, thick, Rim, _lit * 1.3f, 0.4f * glass);
+                int ax = Mathf.RoundToInt(along.x), ay = -Mathf.RoundToInt(along.z);
+                if (!SameGlass(s.X - ax, s.Y - ay, s)) Line(foot, along * thick, 0f, high, Rim, _lit * 1.3f, 0.45f * glass);
+                if (!SameGlass(s.X + ax, s.Y + ay, s)) Line(foot + along * (1f - thick), along * thick, 0f, high, Rim, _lit * 1.3f, 0.45f * glass);
+            }
+
+
+            private bool SameGlass(int x, int y, Spot s) { return Tall(x, y, s.Door) && GlassAt(new Pos(x, y)) > 0f; }
+
+
+            private float HighOf(Pos wall)
+            {
+                float grow = Mathf.SmoothStep(0f, 1f, _m) * GrowAt(wall);
+                return grow < 0f ? WallLift * (1f + grow) : Mathf.Lerp(WallLift, WallTop, grow);
+            }
+
+
+            private float Covers(Pos self, Pos wall) { return SeeThrough != null && SeeThrough() ? float.MaxValue : ShowsNow(wall, false) >= 1f && (GlassAt(wall) == 0f || GlassAt(self) > 0f) ? HighOf(wall) : 0f; }
+
+
+            private bool Faces(Spot s, int dx, int dy, Vector3 foot, Vector3 outward) { return (!Tall(s.X + dx, s.Y + dy, s.Door) || Covers(s.At, new Pos(s.X + dx, s.Y + dy)) < HighOf(s.At)) && _shot.Sees(foot, outward); }
 
 
             private Color Raised(Color tint)
@@ -562,10 +639,13 @@ namespace NightRun
 
             private bool Edge(int nx, int ny, Vector3 foot, Vector3 along, Vector3 outward, float high, Bit face, Bit[] plates, Bit door, bool shut, float bright, float shows)
             {
-                if (Tall(nx, ny, door.Tex != null) || !_shot.Sees(foot, outward)) return false;
+                bool wall = Tall(nx, ny, door.Tex != null);
+                float under = wall ? Covers(_drawing, new Pos(nx, ny)) : 0f;
+                if (wall && under >= high || !_shot.Sees(foot, outward)) return false;
+                if (wall) door = default(Bit);
                 float leaf = 0f;
                 if (door.Tex != null) leaf = door.C.y * Mathf.Lerp(1f, BodyScale, _m);
-                float from = shut ? 0f : leaf;
+                float from = Mathf.Max(under, shut ? 0f : leaf);
                 if (from < Mathf.Min(high, WallLift)) Upright(foot, along, from, Mathf.Min(high, WallLift), WallLift, face, Shaded(ref face, bright, shows));
                 for (int i = 0; i < PlateRows; i++)
                 {

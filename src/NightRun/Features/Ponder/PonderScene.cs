@@ -240,7 +240,7 @@ namespace NightRun
             if (!full && !_snap.In.AlertShown) return;
             var at = new Rect(380f, _stacked ? 128f : Floor.y - 36f, 520f, 30f);
             Rect drawn = new Rect();
-            _p.Group("alert", _snap.In.AlertLevel + "|" + _snap.In.AlertSoft + "|" + _snap.In.AlertTier + "|" + _snap.In.AlertClock + "|" + full, 0f, 0f, 1f, root => drawn = BattleView.PonderAlert(root, _snap.In, full, 640f, at.y));
+            _p.Group("alert", _snap.In.AlertLevel + "|" + _snap.In.AlertSoft + "|" + _snap.In.AlertTier + "|" + _snap.In.AlertClock + "|" + _snap.In.AlertGraceLeft + "|" + full, 0f, 0f, 1f, root => drawn = BattleView.PonderAlert(root, _snap.In, full, 640f, at.y));
             if (drawn.width > 0f) _alert = drawn;
             Spot("alert", _alert);
             _solid.Add(_alert);
@@ -432,7 +432,6 @@ namespace NightRun
             var card = Rect.MinMaxRect(a.X, a.Y, a.X + a.W, life.yMax);
             _solid.Add(card);
             _heads.Add(new Rect(a.X, a.Y, a.W, a.H));
-            _spots[name + ".card"] = card;
             if (_film.Bullets.Exists(x => x.On(_t) && x.Foe == id && _t < x.Go) || Spoken(name + ".armor")) Piece(name, b, feet);
         }
 
@@ -477,6 +476,7 @@ namespace NightRun
         private void AmmoCard()
         {
             HeldItem gun = Gun();
+            if (gun == null || !gun.Weapon.IsGun) return;
             Vector2 f = Feet(Battle.HeroId);
             var r = new Rect(f.x - 118f, f.y + 28f, 236f, 46f);
             _p.Plate(r, Dark, Ui.CyanDim);
@@ -490,6 +490,7 @@ namespace NightRun
         private void AccuracyCard()
         {
             HeldItem gun = Gun();
+            if (gun == null || !gun.Weapon.IsGun) return;
             Vector2 f = Feet(Battle.HeroId);
             var r = new Rect(f.x - 90f, f.y + 28f, 180f, 36f);
             _p.Plate(r, Dark, Ui.CyanDim);
@@ -502,43 +503,30 @@ namespace NightRun
 
         private void Bar()
         {
-            Battle b = Hand().In;
-            Unit you = b.Find(Battle.HeroId);
-            bool charge = b.ChargeBarred == null && b.Units.Exists(u => !u.IsAlly && !u.Down && b.ChargeActions(PonderMoves.GunHand, u).Count > 0);
-            string refused;
-
-            bool[] usable = { true, charge, b.CanApply(BattleAction.Aim(PonderMoves.GunHand), out refused) };
-            string[] icons = { "nr_icon_fire", "nr_icon_act_charge", "nr_icon_aim" };
-            string[] words = { "nightrun.battle.btn_attack", "nightrun.battle.btn_charge", "nightrun.battle.btn_aim" };
-            float w = BattleView.PonderBarW, h = BattleView.PonderBarH, x = 640f - (3f * w + 16f) / 2f;
-            for (int i = 0; i < PonderFilm.Bar.Length; i++)
-            {
-                var r = new Rect(x + i * (w + 8f), 572f, w, h);
-                string where = PonderFilm.Bar[i], icon = icons[i], word = words[i];
-                bool can = usable[i], down = _film.Presses.Exists(p => p.Where == where && _t >= p.Down && _t < p.End);
-                _p.Group(where, can + "|" + down, r.x, r.y, 1f, root => BattleView.PonderBarButton(root, w, h, icon, word, can, down));
-                Spot(where, r);
-                _solid.Add(r);
-            }
+            float w = BattleView.PonderBarW, x = 640f - (3f * w + 16f) / 2f;
+            for (int i = 0; i < PonderFilm.Bar.Length; i++) BarButton(PonderFilm.Bar[i], Hand().In, x + i * (w + 8f), false);
         }
 
 
         private void Controls()
         {
-            Battle b = _snap.In;
-            string[] icons = { "nr_icon_move", "nr_icon_undo", "nr_icon_intent", "nr_icon_end" };
-            string[] words = { "nightrun.battle.btn_move", "nightrun.battle.btn_undo", "nightrun.battle.btn_intent", "nightrun.battle.btn_end" };
-            bool[] usable = { true, b.CanUndoMove, true, true };
-            float w = BattleView.PonderBarW, h = BattleView.PonderBarH, x = (_bar ? 880f : 640f - (4f * w + 24f) / 2f);
-            for (int i = 0; i < PonderFilm.Controls.Length; i++)
-            {
-                var r = new Rect(x + i * (w + 8f), 572f, w, h);
-                string where = PonderFilm.Controls[i], icon = icons[i], word = words[i];
-                bool can = usable[i], down = i == 2 && _snap.Aim.Intents || _film.Presses.Exists(p => p.Where == where && _t >= p.Down && _t < p.End);
-                _p.Group(where, can + "|" + down, r.x, r.y, 1f, root => BattleView.PonderBarButton(root, w, h, icon, word, can, down));
-                Spot(where, r);
-                _solid.Add(r);
-            }
+            float w = BattleView.PonderBarW, x = (_bar ? 880f : 640f - (4f * w + 24f) / 2f);
+            for (int i = 0; i < PonderFilm.Controls.Length; i++) BarButton(PonderFilm.Controls[i], _snap.In, x + i * (w + 8f), i == 2 && _snap.Aim.Intents);
+        }
+
+
+        private readonly Dictionary<string, KeyValuePair<Battle, bool>> _usable = new Dictionary<string, KeyValuePair<Battle, bool>>();
+
+        private void BarButton(string where, Battle b, float x, bool held)
+        {
+            float w = BattleView.PonderBarW, h = BattleView.PonderBarH;
+            var r = new Rect(x, 572f, w, h);
+            KeyValuePair<Battle, bool> known;
+            if (!_usable.TryGetValue(where, out known) || known.Key != b) _usable[where] = known = new KeyValuePair<Battle, bool>(b, BattleView.PonderBarUsable(b, where));
+            bool can = known.Value, down = held || _film.Presses.Exists(p => p.Where == where && _t >= p.Down && _t < p.End);
+            _p.Group(where, can + "|" + down, r.x, r.y, 1f, root => BattleView.PonderBarButton(root, w, h, where, can, down));
+            Spot(where, r);
+            _solid.Add(r);
         }
 
 
@@ -831,7 +819,8 @@ namespace NightRun
         {
             float keep = _p.Alpha, cap = key != null ? Mathf.Max(34f, Ui.TextW(key, 19f) + 16f) : 0f, w = key != null ? 78f + cap : 52f;
             _p.Alpha *= alpha;
-            var r = new Rect(Mathf.Min(1250f - w, to.x + 34f), to.y + 30f, w, 60f);
+
+            var r = new Rect(Mathf.Min(1250f - w, to.x + 34f), to.y + 90f > 636f ? to.y - 90f : to.y + 30f, w, 60f);
             _p.Plate(r, Shade, Ui.Cyan);
             var body = new Rect(r.x + 14f, r.y + 9f, 26f, 42f);
             _p.Plate(body, Ui.PanelLight, Ui.Ink);

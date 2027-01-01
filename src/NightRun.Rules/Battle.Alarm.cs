@@ -565,7 +565,7 @@ namespace NightRun.Rules
         }
 
 
-        private void PlaceGrudge(string siteId)
+        private void PlaceGrudge(string siteId, bool allies)
         {
             List<Pos> cells = FarCells();
             int best = cells.FindIndex(c => !Crowded(c, true));
@@ -580,7 +580,8 @@ namespace NightRun.Rules
             Unit u = Enemies.GunThief(id, at, Cfg, pick != null ? pick.Weapon : fallback, rng);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             u.SpareMags = Cfg.GrudgeSpareMags;
-            EliteAffixDef[] affixes = Array.FindAll(EliteAffixes.All, d => d.Grudge);
+            AffixTrip trip = allies ? new AffixTrip(new[] { "" }) : AffixTrip.Bare;
+            EliteAffixDef[] affixes = Array.FindAll(EliteAffixes.All, d => d.Grudge && d.FitsTrip(trip));
             Merc.MakeElite(u, Cfg, affixes[new Rng(Placements.Mix(GunSeedFor(id), 0x4752554446UL)).Next(affixes.Length)].Key);
             u.MaxHp = u.Hp = Difficulty == RunDifficulty.Master ? Cfg.GrudgeHpMaster : Difficulty == RunDifficulty.Expert ? Cfg.GrudgeHpExpert : Cfg.GrudgeHpNormal;
             u.Grudge = true;

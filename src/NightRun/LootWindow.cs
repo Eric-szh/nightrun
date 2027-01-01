@@ -18,7 +18,7 @@ namespace NightRun
 
 
 
-    internal static class LootWindow
+    internal sealed class LootWindow : WindowShell<LootWindow.Pieces>
     {
 
         public const float RevealLead = 0.30f;
@@ -51,9 +51,9 @@ namespace NightRun
         public const int CaptureGridW = 8, CaptureGridH = 6;
 
 
-        private sealed class Pieces : WindowPieces
+        internal sealed class Pieces : WindowPieces
         {
-            internal Pieces() : base("[箱子]", "箱子窗口", "一件", "留在箱子里") { }
+            public Pieces() : base("[箱子]", "箱子窗口", "一件", "留在箱子里") { }
             protected override bool Mine(GameItem item) { return _tier.ContainsKey(item); }
             protected override void Adopt(GameItem piece, GameItem from) { _tier[piece] = _tier[from]; _src[piece] = Src(from); }
             protected override void Disown(GameItem shell) { _tier.Remove(shell); _src.Remove(shell); }
@@ -113,7 +113,6 @@ namespace NightRun
             }
         }
 
-        private static readonly Pieces P = new Pieces();
         private static int _box = -1;
         private static readonly Dictionary<GameItem, int> _tier = new Dictionary<GameItem, int>();
 
@@ -138,26 +137,8 @@ namespace NightRun
 
         private static readonly HashSet<GameItem> _kept = new HashSet<GameItem>();
 
-        public static bool IsOpen { get { return P.IsOpen; } }
-        internal static bool Emptied { get { return P.Emptied; } }
-        internal static bool Holds(GameItem item) { return P.Holds(item); }
-        internal static bool Shown(GameItem item) { return P.Shown(item); }
-        internal static bool Within(GameItem item) { return P.Within(item); }
-        internal static void SettleNow(GameItem item) { P.SettleNow(item); }
-        internal static void TakeAllNow() { P.TakeAllNow(); }
-        internal static void Replace() { P.Replace(); }
-        internal static PixelWindow Window { get { return P.Window; } }
-        internal static GameGridInventory DevGrid { get { return P.Grid; } }
-        internal static int DevShown { get { return P.InBox.Count; } }
-        internal static int DevPending { get { return P.Pending.Count; } }
-        internal static int DevCovered { get { return P.Covers.Count; } }
-        internal static int DevTakenCount { get { return P.Taken.Count; } }
-        internal static bool DevIsCovered(GameItem it) { return it != null && P.Covers.ContainsKey(it); }
-        internal static bool DevRevealed { get { return P.AllRevealed; } }
-        internal static bool DevTaking { get { return P.Taking; } }
-        internal static float DevSecondsLeft { get { return P.SecondsLeft; } }
-        internal static List<GameItem> DevItems() { return P.Items(); }
-        internal static GameItem DevDragFirstOut(out string where) { return P.DragFirstOut(out where); }
+
+
         internal static readonly List<string> DevPlanOrder = P.PlanOrder;
 
 
@@ -352,7 +333,7 @@ namespace NightRun
             List<GameItem> junkFirst = P.Pending.FindAll(i => _filler.Contains(i));
             if (junkFirst.Count > 0) { P.Pending.RemoveAll(i => _filler.Contains(i)); P.Pending.InsertRange(0, junkFirst); }
 
-            NightSfx.Original("OPEN_CASE_PLASTIC1", "OPEN_CASE_PLASTIC");
+            WindowPieces.OpenSound();
             ProbeLog.Line("[箱子] 打开箱子 " + box + (skip ? "（模组设置跳过揭晓）" : "") + "：" + (P.InBox.Count + P.Pending.Count) + " 件放进格子（揭晓过的 " + P.InBox.Count + " 件直接露出、盖着的 " + P.Pending.Count + " 件；上次关上时留着、放回同一件的 " + reused + " 件）"
                 + (P.NoRoom.Count > 0 ? "，放不下 " + P.NoRoom.Count + " 件" : "") + "；出场顺序 "
                 + string.Join("、", P.Pending.ConvertAll(i => i.identifier + "(" + _tier[i] + "，" + P.Dur[i].ToString("0.0") + " 秒)").ToArray()));
@@ -506,7 +487,7 @@ namespace NightRun
 
 
             float ax, ay, aw, ah;
-            if (!WindowArea.Of(w, out ax, out ay, out aw, out ah)) { ax = 0f; ay = 0f; aw = cw; ah = ch; }
+            WindowArea.OfOrParent(w, parent, out ax, out ay, out aw, out ah);
 
 
             bool barOpen;
@@ -518,7 +499,7 @@ namespace NightRun
             if (haveBox)
             {
                 Canvas sc = parent.GetComponentInParent<Canvas>();
-                Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(sc);
                 Vector2 a, b;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(r.xMin, r.yMin), cam, out a);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(r.xMax, r.yMax), cam, out b);

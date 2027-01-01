@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,6 +30,10 @@ namespace NightRun
             internal bool Shoulder { get { return Camera == StrikeCamera.Shoulder; } }
             internal bool Runs;
             internal bool ByAct;
+            internal bool Above;
+
+            internal bool Aims { get { return Shoulder || Above; } }
+            internal List<AimRing>[] Aimed;
             internal Rect[] Rooms;
 
             internal readonly List<Aimed> Hands = new List<Aimed>();
@@ -65,6 +70,7 @@ namespace NightRun
         private static float ShotGap { get { return _strike != null ? _strike.Gap : ShotPath.BurstGap; } }
 
         private static StrikeAsk _strikeAsk;
+        private static MovePick _strikePick;
         private static float _talkClock;
         private static bool _unwarmed;
 
@@ -90,18 +96,27 @@ namespace NightRun
         }
 
 
-        private static bool StrikeComing { get { return _strikeAsk != null && !FastNow && (_strike == null || !_strike.Still); } }
+        private static bool StrikeComing { get { return _strikeAsk != null && !FastNow && (_strike == null || !_strike.Tells); } }
 
 
         private static void StrikeRefresh() { NextFrame(AnswerLate); }
 
-        private static readonly Action AnswerLate = () => { if (_b != null && _window != null) { WarmAsk(); RunPicked(); } _unwarmed = false; };
+        private static readonly Action AnswerLate = () => { if (_b != null && _window != null) { RunPicked(); StrikeFrame(); WarmAsk(); } _unwarmed = false; };
+
+
+        private static void StrikeFrame()
+        {
+            if (_strikeAsk == null) return;
+            _strikePick = _strike == null || _strike.Leaving || _strike.Waits ? PickMove(_strikeAsk) : _strike.Pick;
+            _strikeAsk = _strikePick.Move.Frames(_strikeAsk);
+        }
 
 
         internal static void StrikeTick(float dt)
         {
             bool warming = _turnsLeft > 0;
             WarmTick();
+            if (_foeSig != null && !FoeStripOn()) ClearFoeStrip();
             if (_strike == null)
             {
                 if (_strikeAsk == null || _playing || _b == null || _window == null) { _talkClock = 0f; return; }
@@ -109,17 +124,18 @@ namespace NightRun
                 if (FastNow || _zoomAnim || _px != _tpx || _py != _tpy) return;
                 if (Redrawing) return;
                 if (_unwarmed || warming || _turnsLeft > 0) return;
-                StrikeOpen(_strikeAsk);
-                StrikePoints();
+                StrikeOpen(_strikeAsk, _strikePick);
             }
+            else if (_strike.Waits && !_playing && !_unwarmed && !warming && _turnsLeft == 0) _strike.Switch(_strikeAsk, _strikePick);
             _strike.Tick(dt);
         }
 
-        private static void StrikeOpen(StrikeAsk ask)
+        private static void StrikeOpen(StrikeAsk ask, MovePick pick)
         {
-            _strike = new StrikeView(ask);
+            _strike = new StrikeView(ask, pick);
             _hoverX = _hoverY = -1;
             DropAllCards();
+            StrikePoints();
         }
 
 
@@ -138,10 +154,17 @@ namespace NightRun
             if (_talk != null) { if (!BattleTalks.Waiting(_b)) TalkOver(); return; }
 
             if (_strike != null && _strike.JustOpened) { _strike.Leave(0f); _strike.Drop(); }
-            if (_strike == null) { RunBegin(); return; }
+            if (_strike == null)
+            {
+                RunBegin();
+                if (_strikeEnd >= 0) Struck(_runPick);
+                return;
+            }
+            _strike.SwitchNow();
             if (_strike.Still) _strike.Rest(2);
             for (int i = 0; i < _queue.Count && _strikeEnd < 0; i++) if (_queue[i].UnitId == _strike.Me) _strikeEnd = _order.StrikeEnd(i);
             if (_strikeEnd < 0 && _strike.ByAct) _strikeEnd = _order.ActEnd();
+            if (_strikeEnd >= 0) Struck(_strike.Pick);
             for (int i = 0; i <= _strikeEnd; i++) if (_queue[i].Type == EventType.StrayHit) _strike.Include(_queue[i].TargetId);
             if (_strikeEnd < 0 && PendingTarget() == null) _strike.Leave(0f);
         }
@@ -177,27 +200,22 @@ namespace NightRun
             }
         }
 
-        private const float TurnPer90 = 0.2f;
-        private static float TurnExtra(float from, float to) { return TurnPer90 * Mathf.Abs(Mathf.DeltaAngle(from, to)) / 90f; }
-
         private sealed partial class StrikeView
         {
             private enum Stage { In, Hold, Turn, Out }
 
-            private const float CloseFor = 0.62f, FadeFor = 0.12f;
             private const float AimLow = 2f;
             private const float RingMost = 112f, GapMost = 84f;
             private const float MissAfter = 0.4f;
-            private const float NearAt = 0.4f;
-            private const float Shutter = 0.68f, SmearMost = 3f;
+            private const float Shutter = 0.68f;
             private const float ArmTurn = 26f, TurnMost = 46f;
             private const float NearCell = 44f;
-            private const float BarrelUp = NearFigure.BarrelUp;
+            private float BarrelUp { get { return _nearShot.Up; } }
             private const float Tall = BoardScene.BodyScale;
             private static readonly Color Ink = StrikeInk.Dark, White = new Color32(250, 248, 238, 255);
 
 
-            private sealed class Bullet { internal ShotPath Path; internal StrikePen Pen; internal Color[] Tints; internal float Age; internal bool Cut; }
+            private sealed class Bullet { internal ShotPath Path; internal StrikePen Pen; internal Color[] Tints; internal float Age; internal bool Cut, Heavy; }
             private sealed class Word { internal TMPro.TextMeshProUGUI T; internal Vector2 At; internal float Age; internal Action Board; }
 
             private readonly BoardScene _scene;
@@ -211,12 +229,17 @@ namespace NightRun
             private readonly int _sw, _sh;
             private readonly List<Action> _later = new List<Action>();
 
-            private StrikeAsk _ask;
+            private MovePick _pick;
+            private StrikeMove _move { get { return _pick.Move; } }
+            private StrikeAsk _ask, _next;
+            private bool _told;
+            private float _dim;
             private Stage _stage;
             private float _t, _leaveIn = -1f;
             private Shot3D _from, _hold, _now;
             private NearFigure.Shot _nearShot;
             private readonly Dictionary<Pos, float> _faint = new Dictionary<Pos, float>();
+            private readonly Dictionary<Pos, bool> _inFront = new Dictionary<Pos, bool>(), _wasInFront = new Dictionary<Pos, bool>();
 
             private float _hud, _ringR = -1f, _sightAge, _paintAge;
             private bool _sightLate;
@@ -244,17 +267,24 @@ namespace NightRun
             {
                 if (ask.Side) return StrikeShots.SideYaw(StrikeShots.Facing(ask.Eye, Foot(PosOf(ask.Him))), yaw => Blocked(ask, yaw));
                 if (!ask.High) return StrikeShots.Shoulder(ask.Eye, HimAt(ask), 1f).Yaw;
+                if (ask.Above) return StrikeShots.AboveYaw(ask.Eye, Foot(PosOf(ask.Him)));
                 List<int> who = ask.Who();
                 return StrikeShots.Between(StrikeShots.Facing(ask.Eye, Foot(PosOf(who[0]))), StrikeShots.Facing(ask.Eye, Foot(PosOf(who[who.Count - 1]))));
             }
             internal bool Alive { get { return _scene.Pane != null; } }
-            internal bool Still { get { return _stage == Stage.Hold; } }
+            internal bool Still { get { return _stage == Stage.Hold && _next == null && !Zooming; } }
+
+            internal bool Tells { get { return _told && _next == null; } }
+            internal bool Waits { get { return _next != null; } }
+            internal MovePick Pick { get { return _pick; } }
+
+            internal void Swings(float yaw, out float lo, out float hi) { float to = _now.Yaw + Mathf.DeltaAngle(_now.Yaw, yaw); lo = Mathf.Min(_now.Yaw, to); hi = Mathf.Max(_now.Yaw, to); }
             internal bool JustOpened { get { return _stage == Stage.In && _t < DoubleWithin; } }
             internal bool ByAct { get { return _ask.ByAct; } }
-            private float InFor { get { return _ask.Shoulder ? 1f : _ask.High ? 0.5f : SideFor(_ask, _hold.Yaw); } }
-            private float TurnFor { get { return 0.38f + TurnExtra(_from.Yaw, _hold.Yaw); } }
-            private float OutFor { get { return 0.4f + TurnExtra(_from.Yaw, 0f); } }
-            private bool Sweeps { get { return _ask.Shoulder && _ask.Who().Count > 1; } }
+            private float InFor { get { return _move.InFor(_ask, _hold.Yaw); } }
+            private float TurnFor { get { return _move.TurnFor(_from.Yaw, _hold.Yaw); } }
+            private float OutFor { get { return _move.OutFor(_from.Yaw); } }
+            private bool Sweeps { get { return _ask.Aims && _ask.Who().Count > 1; } }
             internal float Gap { get { return Sweeps ? SweepGap : ShotPath.BurstGap; } }
             internal float After { get { return Sweeps ? SweepAfter : _ask.Side && _dodger != _ask.Him ? SideAfter : _bullets.Exists(b => b.Path.Miss) ? MissAfter : StrikeAfter; } }
 
@@ -265,9 +295,14 @@ namespace NightRun
             internal bool Dodging { get { RectTransform r; return _uObj.TryGetValue(_dodger, out r) && r != null && r.GetComponent<DodgeStep>() != null; } }
             internal bool Leaving { get { return _stage == Stage.Out; } }
 
-            internal StrikeView(StrikeAsk ask)
+            internal bool Shouldering { get { return _ask.Aims && _stage != Stage.Out && _leaveIn < 0f; } }
+
+            internal bool Picking { get { return _ask.Aims && !_ask.ByAct && (_stage == Stage.Hold || _stage == Stage.Turn) && _fireAt < 0f && _leaveIn < 0f; } }
+
+            internal StrikeView(StrikeAsk ask, MovePick pick)
             {
                 _ask = ask;
+                _pick = pick;
                 _sw = Screen.width; _sh = Screen.height;
                 _scene = new BoardScene();
                 RectTransform pane = _pane = _scene.Pane;
@@ -291,6 +326,8 @@ namespace NightRun
 
                 _scene.Shows = (c, prop) => c == MyCell && _near.enabled ? 0f : Behind(c, prop) ? 1f - _now.Solid : _faint.ContainsKey(c) ? Mathf.Lerp(1f, 0.4f, _now.Solid) : 1f;
                 _scene.Grows = Grows;
+                _scene.Glass = Glass;
+                _scene.SeeThrough = () => _ask.Rooms != null;
                 _scene.Crouches = Crouches;
                 _scene.Stands = (c, walks) => Stands(c, walks);
                 _scene.Mark = MarkOf;
@@ -315,7 +352,13 @@ namespace NightRun
             private static bool Beside(Pos a, Pos b) { return a != b && Math.Abs(a.X - b.X) <= 1 && Math.Abs(a.Y - b.Y) <= 1; }
 
 
-            private bool Behind(Pos c, bool prop) { return _ask.Rooms != null ? InTheWay(c, prop) : _ask.Side ? _hold.Project(Foot(c)).z < SideClear : _ask.Shoulder && _hold.Far(Foot(c)) < _hold.Far(_ask.Eye) - 0.4f; }
+            private bool Behind(Pos c, bool prop)
+            {
+                if (_ask.Rooms != null) return InTheWay(c, prop);
+                return Behind(_hold, c) || (_stage == Stage.Turn || _stage == Stage.Out) && c != MyCell && Behind(_now, c);
+            }
+
+            private bool Behind(Shot3D s, Pos c) { return _ask.Side ? s.Project(Foot(c)).z < SideClear : _ask.Shoulder && s.Far(Foot(c)) < s.Far(_ask.Eye) - 0.4f; }
 
 
             internal bool Hides(Pos c, bool prop) { return _now.Solid > 0.5f && Behind(c, prop); }
@@ -332,10 +375,48 @@ namespace NightRun
 
             private float Grows(Pos c)
             {
-                if (_hold.Far(Foot(c)) < _hold.Far(_ask.Eye) || Around(c)) return _ask.Side ? -1f : 0f;
+
+                if (!_ask.Above && (_hold.Far(Foot(c)) < _hold.Far(_ask.Eye) || Around(c))) return _ask.Side ? -1f : 0f;
                 if (_stage != Stage.In || _ask.Side) return 1f;
                 Shot3D near = Close();
-                return near.Far(Foot(c)) < near.Far(HimFoot) ? Ease((_t - CloseFor) / (InFor - CloseFor)) : 1f;
+                return near.Far(Foot(c)) < near.Far(HimFoot) ? _move.Grown(_t, InFor) : 1f;
+            }
+
+            private const float BodyWide = 0.22f;
+
+
+            private float Glass(Pos c)
+            {
+                float now = _ask.Above && InFront(c) ? 1f : 0f;
+                if (_stage != Stage.Turn) return now;
+                bool was;
+                return Mathf.Lerp(_wasInFront.TryGetValue(c, out was) && was ? 1f : 0f, now, Ease(_t / TurnFor));
+            }
+
+
+
+
+
+
+            private bool InFront(Pos c)
+            {
+                bool yes;
+                if (!_inFront.TryGetValue(c, out yes)) _inFront[c] = yes = _hold.Far(Foot(c)) < _hold.Far(_ask.Eye) || _ask.Who().Exists(id => Covering(c, BodyFoot(PosOf(id)), id));
+                return yes;
+            }
+
+            private bool Covering(Pos c, Vector3 foot, int id)
+            {
+                Vector3 eye = _hold.At - _hold.Forward / _hold.Near;
+                var wall = new Bounds(new Vector3(c.X + 0.5f, BoardScene.WallHigh / 2f, -c.Y - 0.5f), new Vector3(1f, BoardScene.WallHigh, 1f));
+                float high = HighOf(id);
+                for (int side = -2; side <= 2; side++) for (int up = 1; up <= 8; up++)
+                {
+                    Vector3 to = foot + _hold.Right * (high * BodyWide * side / 2f) + Vector3.up * (high * up / 8f) - eye;
+                    float far;
+                    if (wall.IntersectRay(new Ray(eye, to), out far) && far < to.magnitude) return true;
+                }
+                return false;
             }
 
             private Shot3D Close()
@@ -351,7 +432,10 @@ namespace NightRun
             }
 
 
-            private bool Shields(Pos c) { return _ask.Rings.Exists(r => r.CoverCut > 0 && Beside(c, PosOf(r.TargetId)) && _hold.Far(Foot(c)) < _hold.Far(Foot(PosOf(r.TargetId)))); }
+            private bool Shields(Pos c) { return _ask.Rings.Exists(r => r.CoverCut > 0 && InFrontOf(c, r.TargetId)); }
+
+
+            private bool InFrontOf(Pos c, int id) { return Beside(c, PosOf(id)) && _hold.Far(Foot(c)) < _hold.Far(Foot(PosOf(id))); }
 
 
             internal void Include(int id)
@@ -369,9 +453,9 @@ namespace NightRun
                 if (_ask.Side) return SideHold();
                 if (_ask.High)
                 {
-                    var feet = new List<Vector3> { _ask.Eye };
-                    foreach (int id in _ask.Who()) feet.Add(Foot(PosOf(id)));
-                    foreach (int id in _also) feet.Add(Foot(PosOf(id)));
+                    List<Vector3> feet = _ask.Who().Concat(_also).Select(id => Foot(PosOf(id))).ToList();
+                    if (_ask.Above) return StrikeShots.Above(_ask.Eye, Foot(PosOf(_ask.Him)), feet, _scene.Scale, _wide);
+                    feet.Insert(0, _ask.Eye);
                     return StrikeShots.High(feet, YawOf(_ask), _scene.Scale, _wide);
                 }
                 Shot3D s = StrikeShots.Shoulder(_ask.Eye, HimFoot, _scene.Scale, turn);
@@ -379,16 +463,22 @@ namespace NightRun
 
                 float low = (_ask.Rings.Count > 0 ? RingMid(s, _ask.Rings[0]) : ChestOf(s, _ask.Him)).y;
                 s.Shift.y += Mathf.Clamp(AimLow - low, 0f, 45f) * _scene.Scale;
+                Zoomed(ref s);
                 return s;
             }
 
 
             private void Aim()
             {
+                if (Scoped && _move.PushFor == 0f) _zoom = 1f;
                 _hold = Hold(0f);
                 _aside.Clear();
                 if (!_ask.High) foreach (int id in _ask.Who()) Aside(id);
+                if (Scoped) _hold = Hold(0f);
                 _faint.Clear();
+                _wasInFront.Clear();
+                foreach (var one in _inFront) _wasInFront[one.Key] = one.Value;
+                _inFront.Clear();
                 foreach (int id in _ask.Who()) Clear(id);
                 if (_ask.Side) Clear(_ask.Me);
             }
@@ -436,7 +526,8 @@ namespace NightRun
                 for (int y = 0; y < _b.Grid.H; y++) for (int x = 0; x < _b.Grid.W; x++)
                 {
                     var c = new Pos(x, y);
-                    if (c == MyCell || c == him || IsWall(x, y) || Shields(c) || _ask.Who().Exists(w => c == PosOf(w)) || _hold.Far(Foot(c)) >= _hold.Far(Foot(him))) continue;
+
+                    if (c == MyCell || c == him || IsWall(x, y) || Shields(c) || _b.UnitAt(c) == null && _ask.Who().Exists(w => InFrontOf(c, w)) || _ask.Who().Exists(w => c == PosOf(w)) || _hold.Far(Foot(c)) >= _hold.Far(Foot(him))) continue;
                     Vector3 p = _hold.Project(Foot(c));
                     if (p.z < 0.05f) { _faint[c] = 1f; continue; }
                     float one = _hold.Ppu / p.z / _scene.Scale;
@@ -509,31 +600,56 @@ namespace NightRun
             internal void Take(StrikeAsk ask)
             {
                 if (!Alive || Leaving) return;
+                _next = null;
                 if (ask == null || ask.Me != _ask.Me) { Leave(0f); return; }
+                if (ask.Him == _ask.Him) { Switch(_move.Frames(ask), _pick); return; }
+                _next = ask;
+                Boxes(false);
+            }
+
+
+            internal void SwitchNow() { if (_next != null) Switch(_strikePick.Move.Frames(_next), _strikePick); }
+
+
+            internal void Switch(StrikeAsk ask, MovePick pick)
+            {
+                _next = null;
+                _pick = pick;
                 bool other = ask.Him != _ask.Him || ask.Camera != _ask.Camera || ask.Rooms != _ask.Rooms || ask.High && !new HashSet<int>(ask.Who()).SetEquals(_ask.Who());
                 _ask = ask;
                 if (_ask.Shoulder) _nearShot = NearOf(_ask.Me, _ask.Hand);
                 Aim();
                 _sightAge = 1f; _paintAge = 0f; _sightLate = true;
                 _sightJobs.Clear();
-                if (_stage == Stage.Hold) { Boxes(true); Tags(Sweeps); }
+                if (!other && Zooming) { _told = false; Tags(false); Boxes(false); }
+                if (_told && !other) { Boxes(true); Tags(Sweeps); }
                 if (!other) return;
                 _from = _now;
                 _hud = 0f; _ringR = -1f;
+                for (int n = 0; n < _fills.Count; n++) Put(n, null, default(Rect));
                 Go(Stage.Turn);
             }
 
             private void Go(Stage s)
             {
                 _stage = s; _t = 0f;
+                _dim = _group.alpha;
+                _nearHad = _near.enabled ? _nearK : 0f;
                 StrikePoints();
-                Tags(false);
                 if (s == Stage.Turn) _sight = null;
-                if (s != Stage.Hold) { Boxes(false); return; }
+                if (s != Stage.Hold) { _told = false; Tags(false); Boxes(false); return; }
                 _now = _hold;
-                Tags(!_playing && Sweeps);
                 _sightAge = 0.27f;
-                if (_playing) Boxes(true); else Refresh(false);
+                if (!Zooming) Tell();
+            }
+
+
+            private void Tell()
+            {
+                if (_told) return;
+                _told = true;
+                Tags(!_playing && Sweeps);
+                if (_playing) Boxes(true); else if (_next == null) Refresh(false);
             }
 
 
@@ -551,7 +667,7 @@ namespace NightRun
             }
 
 
-            internal void Settle() { if (_stage == Stage.In || _stage == Stage.Turn) Go(Stage.Hold); }
+            internal void Settle() { if (_stage == Stage.Out) return; if (Scoped) { _zoom = 1f; _hold = Hold(0f); } if (_stage != Stage.Hold || !_told) Go(Stage.Hold); }
 
             internal void Leave(float after)
             {
@@ -563,7 +679,7 @@ namespace NightRun
             private void Out()
             {
                 _from = _now;
-                _nearOut = _near.enabled ? _nearK : 0f;
+                _next = null;
                 foreach (Word w in _words)
                 {
                     if (_strikeEnd < 0) _later.Add(w.Board);
@@ -606,11 +722,13 @@ namespace NightRun
             internal void Tick(float real)
             {
                 if (!Alive) { _strike = null; _strikeEnd = -1; return; }
+                if (_hitStop > 0f) { _hitStop -= real; return; }
                 if (Screen.width != _sw || Screen.height != _sh) { End(); return; }
                 float dt = _playing ? real * Speed : real;
                 _t += dt;
                 if (_leaveIn > 0f && (_leaveIn -= dt) <= 0f) Out();
                 if (_stage == Stage.In && _t >= InFor || _stage == Stage.Turn && _t >= TurnFor) Go(Stage.Hold);
+                else if (_stage == Stage.Turn && _t >= TurnFor * _move.TellAt) Tell();
                 if (_stage == Stage.Out && _t >= OutFor) { End(); return; }
 
                 if (_fireAt >= 0f) { _fireAt += dt; _lastShot += dt; }
@@ -618,27 +736,33 @@ namespace NightRun
                 SideClock(dt);
                 if (_push >= 0f) _push += dt;
                 _shake = Mathf.Max(0f, _shake - dt * 14f);
+                ZoomStep(dt);
+
+                float wall = _ask.Shoulder ? BoardScene.WallFar : BoardScene.WallHigh;
+                _scene.WallTop = _stage == Stage.Out ? Mathf.Lerp(wall, BoardScene.WallHigh, Ease(_t / (OutFor * 0.4f))) : wall;
                 _now = ShotAt(_t);
-                if (_rest > 0) _rest--;
+                if (_rest > 0 && !Kicking) _rest--;
                 else if (_stage == Stage.Hold)
                 {
 
-                    if (_playing || _paintAge <= 0f) { _scene.Paint(_now); _paintAge = 1f / 24f; }
+                    if (_playing || _paintAge <= 0f || Kicking) { _scene.Paint(_now); _paintAge = 1f / 24f; }
                     _paintAge -= real;
                 }
+                else if (_stage == Stage.Turn || _move.Smear == 0f) _scene.Paint(_now);
                 else
                 {
 
                     float swept = Mathf.Abs(Mathf.DeltaAngle(_now.Yaw, ShotAt(_t + real * Shutter).Yaw));
-                    float open = real * Shutter * (swept > SmearMost ? SmearMost / swept : 1f);
+                    float open = real * Shutter * (swept > _move.Smear ? _move.Smear / swept : 1f);
                     _scene.Paint(_now, ShotAt(_t + open / 3f), ShotAt(_t + open * 2f / 3f), ShotAt(_t + open));
                 }
-                _group.alpha = _stage == Stage.In ? Mathf.Clamp01(_t / FadeFor) : _stage == Stage.Out ? Mathf.Clamp01((OutFor - _t) / FadeFor) : 1f;
+                _group.alpha = _stage == Stage.In ? _move.InAlpha(_t, InFor) : _stage == Stage.Turn ? _move.TurnAlpha(_dim, _t) : _stage == Stage.Out ? _move.OutAlpha(_dim, _t, OutFor) : 1f;
 
-                _hud = Mathf.MoveTowards(_hud, _stage == Stage.Hold && _fireAt < 0f ? 1f : _fireAt >= 0f ? _hud : 0f, dt / (_stage == Stage.Hold ? 0.3f : 0.1f));
+                _hud = Mathf.MoveTowards(_hud, _told && _fireAt < 0f ? 1f : _fireAt >= 0f || FadesOut ? _hud : 0f, dt / (_told ? 0.3f : 0.1f));
                 _ink.Wipe(); _fire.Wipe();
                 Reticle(dt);
                 Near(dt);
+                DrawScope();
                 Shots(dt);
                 Shocks();
                 Words(dt);
@@ -646,10 +770,13 @@ namespace NightRun
             }
 
 
+            private bool FadesOut { get { return _stage == Stage.Out && _move.Fades; } }
+
+
             private void Pan(float dt)
             {
                 float to = 0f;
-                if (Sweeps && _shots > 0 && (_shots < _ask.Rings.Count || _lastShot < 0.12f))
+                if (Sweeps && _ask.Shoulder && _shots > 0 && (_shots < _ask.Rings.Count || _lastShot < 0.12f))
                 {
                     AimRing r = _ask.Rings[Mathf.Min(Next > 0f ? _shots : _shots - 1, _ask.Rings.Count - 1)];
                     to = 0.15f * Mathf.DeltaAngle(StrikeShots.Facing(_ask.Eye, HimFoot), StrikeShots.Facing(_ask.Eye, FootAt(r.X, r.Y)));
@@ -657,34 +784,16 @@ namespace NightRun
                 if (dt > 0f) _pan = Mathf.SmoothDamp(_pan, to, ref _panSpeed, 0.4f, Mathf.Infinity, dt);
             }
 
-            private static float Ease(float x) { return Mathf.SmoothStep(0f, 1f, x); }
-            private static float Ease5(float x) { x = Mathf.Clamp01(x); return x * x * x * (x * (x * 6f - 15f) + 10f); }
+
+            private Shot3D ShortWay(Shot3D to) { to.Yaw = _from.Yaw + Mathf.DeltaAngle(_from.Yaw, to.Yaw); return to; }
 
             private Shot3D ShotAt(float t)
             {
                 switch (_stage)
                 {
-                    case Stage.In:
-                    {
-                        if (!_ask.Shoulder) return Shot3D.Mix(_from, _hold, Ease5(t / InFor));
-                        Shot3D near = Close();
-                        near.Ppu *= 1f + 6f / 112f * Ease((t - 0.15f) / 0.6f);
-                        return Shot3D.Mix(Shot3D.Mix(_from, near, Ease5(t / 0.42f)), _hold, Ease5((t - CloseFor) / (InFor - CloseFor)));
-                    }
-                    case Stage.Turn:
-                    {
-                        Shot3D to = _hold;
-                        to.Yaw = _from.Yaw + Mathf.DeltaAngle(_from.Yaw, to.Yaw);
-                        return Shot3D.Mix(_from, to, Ease5(t / TurnFor));
-                    }
-                    case Stage.Out:
-                    {
-                        Shot3D to = _scene.Board;
-                        to.Yaw = _from.Yaw + Mathf.DeltaAngle(_from.Yaw, to.Yaw);
-                        Shot3D s = Shot3D.Mix(_from, to, Ease5(t / OutFor));
-                        if (t < 0.3f) s.Ppu *= 1f + 0.04f * (1f - Ease(t / 0.3f)) * Ease(t / 0.05f);
-                        return t >= OutFor ? _scene.Board : s;
-                    }
+                    case Stage.In: return _move.In(_ask, _from, Close(), _hold, t, InFor);
+                    case Stage.Turn: return _move.Turn(_from, ShortWay(_hold), t, TurnFor);
+                    case Stage.Out: return t >= OutFor ? _scene.Board : _move.Out(_from, ShortWay(_scene.Board), t, OutFor);
                 }
                 Shot3D h = Mathf.Abs(_pan) > 0.01f ? Hold(_pan) : _hold;
                 if (_fireAt >= 0f && !_ask.Side)
@@ -693,6 +802,7 @@ namespace NightRun
                     h.Ppu *= 1f + 0.05f * Ease(_fireAt / (n * Gap)) - 0.01f * Ease((_fireAt - 0.6f) / 0.6f);
                 }
                 if (_ask.Side) h.Ppu *= Punch;
+                Kick(ref h);
                 if (_push >= 0f) h.Ppu *= 1f + 0.14f * Ease(_push / PushIn);
                 if (_shake > 0f && ModSettings.ScreenShake) h.Shift += new Vector2(Mathf.Sin(_t * 91f), Mathf.Cos(_t * 73f) * 0.8f) * (_shake * _scene.Scale);
                 return h;
@@ -728,8 +838,8 @@ namespace NightRun
                     }
                     float shown = _hud * left;
                     fill.color = new Color(1f, 1f, 1f, shown * (_fireAt >= 0f ? 1f - Ease(_fireAt / 0.1f) : 1f));
-                    fill.enabled = fill.color.a > 0f && fill.texture != null;
-                    if (shown > 0f && a.Rings[0].Radius > 0.0) Circle(mid, r * Mathf.Lerp(1.7f, 1f, Ease(_hud)), shown);
+                    fill.enabled = fill.color.a > 0f && fill.texture != null && !Kicking;
+                    if (shown > 0f && a.Rings[0].Radius > 0.0) Circle(mid, r * Mathf.Lerp(1.7f, 1f, Ease(_hud)), shown, Thin(a.Rings[0].TargetId));
                 }
             }
 
@@ -763,14 +873,23 @@ namespace NightRun
 
             private static readonly Vector2[] Four = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
 
-            private void Circle(Vector2 mid, float r, float shown)
+
+            private float Thin(int id)
+            {
+                if (!_ask.Shoulder) return 1f;
+                float one;
+                On(_now, Stands(PosOf(id)), out one);
+                return Mathf.Min(1f, one / 96f);
+            }
+
+            private void Circle(Vector2 mid, float r, float shown, float thick)
             {
                 Color dark = Ink, light = White;
                 dark.a = 0.85f * shown; light.a = shown;
-                _ink.Ring(mid, r - 2f, r + 2f, dark);
-                foreach (Vector2 d in Four) _ink.Line(mid + d * (r - 5f), mid + d * (r + 5f), 4f, 4f, dark);
-                _ink.Ring(mid, r - 1f, r + 1f, light);
-                foreach (Vector2 d in Four) _ink.Line(mid + d * (r - 4f), mid + d * (r + 4f), 2f, 2f, light);
+                _ink.Ring(mid, r - 2f * thick, r + 2f * thick, dark);
+                foreach (Vector2 d in Four) _ink.Line(mid + d * (r - 5f * thick), mid + d * (r + 5f * thick), 4f * thick, 4f * thick, dark);
+                _ink.Ring(mid, r - thick, r + thick, light);
+                foreach (Vector2 d in Four) _ink.Line(mid + d * (r - 4f * thick), mid + d * (r + 4f * thick), 2f * thick, 2f * thick, light);
             }
 
             private Rect _seen;
@@ -804,9 +923,24 @@ namespace NightRun
 
             private float Flank(int id, float side) { float one; Vector2 foot = On(_hold, Stands(PosOf(id)), out one); return foot.x + side * Mathf.Max(0.37f * HighOf(id), (float)_b.SizeOf(_b.Find(id)).Half) * one; }
 
+
+            private bool OnMe(float x, float y, float w, float h)
+            {
+                float one; Vector2 foot = On(_hold, _ask.Eye, out one);
+                Vector3 a = _boxLayer.InverseTransformPoint(_layer.TransformPoint(new Vector3(foot.x - one * 0.5f, foot.y + one * Tall))), b = _boxLayer.InverseTransformPoint(_layer.TransformPoint(new Vector3(foot.x + one * 0.5f, foot.y)));
+                return x < b.x && x + w > a.x && y < -b.y && y + h > -a.y;
+            }
+
+
+            private static bool UnderLife(float right, float y)
+            {
+                Vector3 low = _boxLayer.InverseTransformPoint(_lifeBack.TransformPoint(new Vector3(_lifeLeft, -(TopY + TopH))));
+                return right > low.x && y < -low.y;
+            }
+
             internal bool PlaceBadge(Pos cell, float w, float h, ref float x, ref float y)
             {
-                if (_stage != Stage.Hold) return false;
+                if (!_told) return false;
                 int id = _ask.Who().Find(q => PosOf(q) == cell);
                 Aimed a = _ask.Hands.Find(q => q.Target == id);
                 Vector2 top = BarOf(_hold, id) + new Vector2(0f, 17f);
@@ -814,25 +948,25 @@ namespace NightRun
                 if (a != null) { Vector2 m = RingMid(_hold, a.Rings[0]); mid = m.x; r = Mathf.Min(RingMost, RingR(_hold, a.Rings[0])); top.y = Mathf.Max(top.y, m.y + r + 9f); level = m.y; }
                 Vector3 at = _boxLayer.InverseTransformPoint(_layer.TransformPoint(new Vector3(mid, top.y)));
                 float maxX = Mathf.Max(VLeft + 2f, VLeft + AreaW - w - 2f), over = -at.y - h;
-                if (over >= VTop + 2f) { x = Mathf.Clamp(at.x - w / 2f, VLeft + 2f, maxX); y = UnderTask(x, over); return true; }
+                if (over >= VTop + 2f && !(_ask.Above && (OnMe(at.x - w / 2f, over, w, h) || UnderLife(at.x + w / 2f, over)))) { x = Mathf.Clamp(at.x - w / 2f, VLeft + 2f, maxX); y = UnderTask(x, over); return true; }
                 if (Sweeps) { x = OutBeside(w, maxX); y = Mathf.Clamp(-at.y, VTop + 2f, VBar - h - 4f); return true; }
 
                 Aimed next = _ask.Hands.Find(q => q.Target != id);
                 bool left = _ask.High && next != null && mid < RingMid(_hold, next.Rings[0]).x;
                 Func<bool, Vector3> by = l => _boxLayer.InverseTransformPoint(_layer.TransformPoint(new Vector3(l ? Mathf.Min(mid - r, Flank(id, -1f)) - 24f : Mathf.Max(mid + r, Flank(id, 1f)) + 24f, level)));
                 Vector3 side = by(left);
-                if (!left && !_ask.High && side.x > maxX) { left = true; side = by(true); }
+                if (!left && (!_ask.High || _ask.Above) && side.x > maxX) { left = true; side = by(true); }
                 x = Mathf.Clamp(left ? side.x - w : side.x, VLeft + 2f, maxX); y = Mathf.Clamp(-side.y - h / 2f, VTop + 2f, VBar - h - 4f);
                 return true;
             }
 
 
 
-            private static readonly Vector2 Barrel = new Vector2(Mathf.Cos(BarrelUp * Mathf.Deg2Rad), Mathf.Sin(BarrelUp * Mathf.Deg2Rad));
+            private Vector2 Barrel { get { return new Vector2(Mathf.Cos(BarrelUp * Mathf.Deg2Rad), Mathf.Sin(BarrelUp * Mathf.Deg2Rad)); } }
 
             private void Near(float dt)
             {
-                float k = _stage == Stage.In ? (Ease5((_t - CloseFor) / (InFor - CloseFor)) - NearAt) / (1f - NearAt) : _stage == Stage.Out ? _nearOut - Ease5(_t / OutFor) / (1f - NearAt) : 1f;
+                float k = _stage == Stage.In ? _move.NearIn(_t, InFor) : _stage == Stage.Turn ? _move.NearTurn(_nearHad, _t, TurnFor) : _stage == Stage.Out ? _move.NearOut(_nearHad, _t, OutFor) : 1f;
                 _near.enabled = _ask.Shoulder && k > 0f;
                 _nearK = k;
                 if (!_near.enabled)
@@ -875,10 +1009,10 @@ namespace NightRun
                 _snap = false;
                 _recoil.Tick(dt);
                 Pose(at, big);
-                _muzzle = WithGun(_nearShot.Muzzle);
+                _muzzle = Mouth();
             }
 
-            private float _nearK, _nearOut;
+            private float _nearK, _nearHad;
             private Vector2 _muzzle;
             private bool _snap;
 
@@ -892,9 +1026,11 @@ namespace NightRun
 
             private void Pose(Vector2 at, float big)
             {
-                _at = at; _big = big;
+                float open = Opened;
+                _at = at + SlideOff * open; _big = big;
                 Color c = BodyTint(_ask.Me);
                 if (_flash < ShotLightTime && _litLayer != null) c = Color.Lerp(ByShot(c), c, _flash / ShotLightTime);
+                c.a *= 1f - open;
                 _gunSheet.color = _near.color = _handSheet.color = c;
                 bool parts = _nearShot.Under != null;
                 _gunSheet.Show(_nearShot.Under, _nearShot.Uv, _nearShot.Size, 1, WithGun);
@@ -985,7 +1121,7 @@ namespace NightRun
                 }
                 _shots++;
                 _lastShot = 0f;
-                var one = new Bullet { Path = p, Tints = tints };
+                var one = new Bullet { Path = p, Tints = tints, Heavy = Scoped };
                 Func<StrikePen> pen = () => new StrikePen(p, _now.Back(_muzzle * _scene.Scale, _now.Project(_ask.Eye).z), by, passes, stop, tints == ShotArt.Dust, _cell);
                 one.Pen = pen();
                 _bullets.Add(one);
@@ -1001,7 +1137,7 @@ namespace NightRun
                 if (!_ask.Shoulder) return;
                 WeaponSpec held = _b.MyHand(_ask.Hands.Count > 1 && _shots > _ask.Hands[1].From ? 1 - _ask.Hand : _ask.Hand).Weapon;
                 _recoil.Fire(held.Zap != ZapKind.None ? 0 : held.RecoilWater);
-                _muzzle = WithGun(_nearShot.Muzzle);
+                _muzzle = Mouth();
                 _fire.Wipe();
                 Flame();
             }
@@ -1039,7 +1175,7 @@ namespace NightRun
             {
                 float fly = b.Cut ? 0f : b.Path.Fly;
                 b.Pen.Use(scene, _now);
-                if (!b.Cut) ShotArt.Bullet(b.Pen, b.Path, b.Age);
+                if (!b.Cut) ShotArt.Bullet(b.Pen, b.Path, b.Age, b.Heavy);
                 b.Pen.Use(scene, _now);
                 if (b.Age >= fly) ShotArt.Splash(b.Pen, b.Tints, b.Pen.Stop(b.Path.From, b.Path.To), b.Path.From, b.Age - fly);
             }
@@ -1050,6 +1186,7 @@ namespace NightRun
                 foreach (Bullet b in _bullets)
                 {
                     b.Age += dt;
+                    if (b.Heavy && !b.Path.Miss && b.Age >= b.Path.Fly && b.Age - dt < b.Path.Fly) { _hitStop = HitStop; _scene.Paint(_now); }
                     if (b.Age < b.Path.Fly || b.Tints != ShotArt.Fire) continue;
                     Vector2 hole = Live(b.Pen.End);
                     _ink.Box(hole, 5f, 5f, new Color32(214, 160, 96, 255));
@@ -1061,7 +1198,7 @@ namespace NightRun
 
             private void Flame()
             {
-                if (_bullets.Count == 0) return;
+                if (_bullets.Count == 0 || Scoped) return;
                 Vector2 way = Live(_bullets[_bullets.Count - 1].Pen.By) - _muzzle;
                 float size = NearCell;
                 if (!_near.enabled) { On(_now, _ask.Eye, out size); size *= 0.5f; }
@@ -1121,10 +1258,9 @@ namespace NightRun
 
             private TMPro.TextMeshProUGUI Say(Vector2 at, string text, Color color, float size)
             {
-                TMPro.TextMeshProUGUI t = Ui.Text(_layer, at.x + _wide / 2f - 60f, 135f - at.y - 10f, 120f, 20f, size, TMPro.TextAlignmentOptions.Center, color, "<b>" + text + "</b>");
+                TMPro.TextMeshProUGUI t = Ui.Text(_layer, at.x + _wide / 2f - 60f, 135f - at.y - 10f, 120f, 20f, size, TMPro.TextAlignmentOptions.Center, color, text);
                 t.enableWordWrapping = false;
-                t.outlineWidth = 0.25f;
-                t.outlineColor = new Color32(10, 8, 12, 255);
+                ShotArt.FloatEdge(t);
                 float side = _wide / 2f - t.preferredWidth / 2f - 6f;
                 t.rectTransform.anchoredPosition += new Vector2(Mathf.Clamp(at.x, -side, side) - at.x, 0f);
                 return t;
@@ -1146,7 +1282,7 @@ namespace NightRun
             private void Heads()
             {
                 foreach (KeyValuePair<RectTransform, string> h in _heads.Values) h.Key.gameObject.SetActive(false);
-                if (_stage != Stage.Hold || _ask.Rooms != null) return;
+                if (!_told && !FadesOut || _ask.Rooms != null) return;
                 foreach (int id in _ask.Who())
                 {
                     Unit u = _b.Find(id);

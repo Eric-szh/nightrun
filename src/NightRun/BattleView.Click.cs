@@ -432,7 +432,7 @@ namespace NightRun
             Pos p = new Pos(x, y);
             Unit u = _b.UnitAt(p);
 
-            if (!right && u == null && ChargeCellClick(p)) return;
+            if (!right && u == null && LandingClick(p)) return;
             if (u != null && !u.IsAlly)
             {
 
@@ -499,10 +499,7 @@ namespace NightRun
                     Attack(u);
                     return;
                 }
-                ClearPending();
-                _pendTargetId = u.Id;
-                _hint = SelectHint(u, Loc.T("nightrun.battle.select_ready"));
-                Refresh(false);
+                PickFoe(u, Loc.T("nightrun.battle.select_ready"));
                 return;
             }
             if (right)
@@ -642,11 +639,11 @@ namespace NightRun
         {
             if (_targetId == who.Id) _targetId = -1;
 
-            int ch;
+            Func<Pos, BattleAction> to;
             if (WouldCharge(who))
             {
                 MenuPicks(who);
-                if (ChargeTarget(out ch) == who)
+                if (LandingTarget(out to) == who)
                 {
                     _hint = Loc.T("nightrun.battle.charge_picked", Name(who.Id), KeyBinds.Name(KeyBinds.Confirm));
                     Refresh(false);

@@ -558,8 +558,6 @@ namespace NightRun.Rules
             u.Wounds = v.O("Wounds", u.Wounds, Wounds);
             u.FreeAimsUsed = v.I("FreeAimsUsed", u.FreeAimsUsed);
             u.FreeReloadsUsed = v.I("FreeReloadsUsed", u.FreeReloadsUsed);
-            u.VolleyUsed = v.B("VolleyUsed", u.VolleyUsed);
-            u.CqbUsed = v.B("CqbUsed", u.CqbUsed);
             u.ChargeUsed = v.B("ChargeUsed", u.ChargeUsed);
             Old<SuppressedState>(v, u.States, (s, x) => s.VisitLayers(x), Cut.First);
             u.WalkedRound = v.I("WalkedRound", u.WalkedRound);
@@ -1094,6 +1092,7 @@ namespace NightRun.Rules
             s.PerkGunShy = v.B("PerkGunShy", s.PerkGunShy);
             s.PerkShed = v.B("PerkShed", s.PerkShed);
             s.GrudgeHere = v.B("GrudgeHere", s.GrudgeHere);
+            s.GrudgeAllies = v.B("GrudgeAllies", s.GrudgeAllies);
             s.EnemyArmored = v.I("EnemyArmored", s.EnemyArmored);
             s.EnemyArmoredFrom = v.I("EnemyArmoredFrom", s.EnemyArmoredFrom);
             s.Difficulty = (RunDifficulty)v.I("Difficulty", (int)s.Difficulty);

@@ -51,7 +51,7 @@ namespace NightRun.Rules
             new PonderMove("dazzle", true, (b, s, t) => BattleAction.Dazzle(t.Id)),
             new PonderMove("breathe", false, (b, s, t) => BattleAction.Breathe()),
             new PonderMove("twin", true, (b, s, t) => BattleAction.TwinStrike(GunHand, t.Id, t.Id)),
-            new PonderMove("cqb", true, (b, s, t) => BattleAction.Cqb(t.Id)),
+            new PonderMove("cqb", true, (b, s, t) => BattleAction.Cqb(t.Id, At(b, s))),
             new PonderMove("pry", true, (b, s, t) => BattleAction.Pry(t.Id)),
             new PonderMove("clear", false, (b, s, t) => BattleAction.ClearJam(GunHand)),
             new PonderMove("flash", false, (b, s, t) => BattleAction.Throw(ItemKind.Flashbang, At(b, s))),

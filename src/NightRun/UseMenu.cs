@@ -50,7 +50,7 @@ namespace NightRun
 
             float x = 960f, y = 540f;
             Canvas canvas = drt.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             Vector2 local;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(drt, Input.mousePosition, cam, out local)) { x = local.x + 960f + 12f; y = 540f - local.y - h - 12f; }
             x = Mathf.Round(Mathf.Clamp(x, 8f, 1920f - w - 8f));

@@ -26,7 +26,7 @@ namespace NightRun.Rules
             {
 
                 List<BattleAction> to = b.ChargeActions(PonderMoves.GunHand, t);
-                if (to.Count > 0) damage = b.PreviewCharge(to[0]).Odds.Written;
+                if (to.Count > 0) damage = b.PreviewWalkIn(to[0]).Odds.Written;
             }
             return new PonderTag { Who = t.Id, Hit = mo.Chance, Damage = damage, Melee = true };
         }
@@ -36,41 +36,28 @@ namespace NightRun.Rules
     internal static class PonderTiles
     {
 
+
+
+
         internal static List<Pos> Of(Battle b, string what)
         {
             var list = new List<Pos>();
             Unit you = b.Find(Battle.HeroId);
-            if (what == "noise")
-            {
-                Door locked = b.Doors.Find(d => d.Locked && !d.Open);
-                if (locked != null)
-                    for (int y = 0; y < b.Grid.H; y++)
-                        for (int x = 0; x < b.Grid.W; x++)
-                            if (b.Grid.Walkable(new Pos(x, y)) && b.Grid.RangeCells(locked.Pos, new Pos(x, y)) <= b.Cfg.NoiseRadius(b.Cfg.LockCrowbarNoise)) list.Add(new Pos(x, y));
-                return list;
-            }
             HeldItem held = you.Hands[PonderMoves.GunHand];
             WeaponSpec gun = held != null && held.Weapon.IsGun ? held.Weapon : null;
-            int far = what == "charge" ? b.ChargeCellsOf(you) : gun == null ? 0 : what == "range" ? gun.RangeMax : what == "dodge" ? DodgeReach(b, gun) : 0;
-            if (far <= 0) return list;
+            Func<Pos, bool> lit = null;
+            if (what == "noise" && b.Doors.Exists(d => d.Locked && !d.Open)) lit = p => b.CrowbarReaches(you.Pos, p);
+            else if (what == "charge") lit = p => p != you.Pos && b.CanWalkTo(you, p, b.ChargeCellsOf(you));
+            else if (what == "range" && gun != null) lit = p => p != you.Pos && b.Grid.RangeCells(you.Pos, p) <= b.RangeMaxFor(you, gun);
+            else if (what == "dodge" && gun != null) lit = p => p != you.Pos && Ballistics.CloseDodge(b.Cfg, gun, b.Grid.RangeCells(you.Pos, p), 0) > 0;
+            if (lit == null) return list;
             for (int y = 0; y < b.Grid.H; y++)
                 for (int x = 0; x < b.Grid.W; x++)
                 {
                     var p = new Pos(x, y);
-                    if (p == you.Pos || !b.Grid.Walkable(p)) continue;
-                    if (b.Grid.RangeCells(you.Pos, p) <= far) list.Add(p);
+                    if (b.Grid.Walkable(p) && lit(p)) list.Add(p);
                 }
             return list;
-        }
-
-
-        internal static int DodgeReach(Battle b, WeaponSpec w)
-        {
-            if (w.Grenade || w.Pellets > 0 || b.Cfg.Class(w.Kind).Dodge.Length == 0) return 0;
-            int[] by = b.Cfg.Class(w.Kind).Dodge;
-            int far = 0;
-            for (int i = 0; i < by.Length; i++) if (by[i] > 0) far = i + 1;
-            return far;
         }
     }
 }

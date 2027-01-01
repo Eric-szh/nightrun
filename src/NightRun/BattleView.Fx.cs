@@ -16,10 +16,6 @@ namespace NightRun
         {
             public Vector2 Board;
             public float Row;
-            public bool OnFloor;
-            public float Col { get { return Spot.X; } }
-
-            public float High { get { return OnFloor ? 0f : Spot.High; } }
 
             public ShotSpot Spot { get { return FlatPen.Spot(Board, Row, _ox, _oy, _cell); } }
             public static implicit operator Vector2(FxPoint p) { return p.Board; }
@@ -27,8 +23,6 @@ namespace NightRun
 
 
         private static FxPoint FxBody(Pos c) { return new FxPoint { Board = Chest(c), Row = c.Y }; }
-
-        private static FxPoint FxBody(float x, float y) { return new FxPoint { Board = ChestAt(x, y), Row = y }; }
 
         private static FxPoint FxLevel(Vector2 board) { return new FxPoint { Board = board, Row = (board.y - _oy) / _cell - ShotSpot.ChestLine }; }
 
@@ -107,7 +101,7 @@ namespace NightRun
 
         private static void FxSayFloor(Pos c, string text, Color color)
         {
-            FxText(c, new FxPoint { Board = Center(c), Row = c.Y, OnFloor = true }, text, color);
+            FxText(c, new FxPoint { Board = Center(c), Row = c.Y }, text, color);
         }
 
         private static void FxSayFloor(Pos c, HitWord w) { FxSayFloor(c, w.Text, w.Tint); }

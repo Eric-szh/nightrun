@@ -350,7 +350,7 @@ namespace NightRun.Rules
         {
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), move, null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, target, playerAt), move, null);
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
             int best = -1, bestFar = -1, bestSteps = int.MaxValue, bestBlock = 0;
             Pos door;
@@ -372,7 +372,7 @@ namespace NightRun.Rules
         private bool RelocateSpot(Unit u, Pos playerAt, int move, out Pos spot)
         {
             Unit target = TargetFor(u);
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), move, null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, target, playerAt), move, null);
             int best = -1, bestFar = Cheb(u.Pos, playerAt), bestSteps = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {

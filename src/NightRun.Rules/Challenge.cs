@@ -374,7 +374,7 @@ namespace NightRun.Rules
             Tonight.Spread(order, Sum(r, c, d => d.ToGun), (n, g) => Tonight.Count(n.Layout, ArmedIn(r.SiteId, n)) - n.TonightToGun > g, n => n.TonightToGun++);
 
             Tonight.Spread(holes, Sum(r, c, d => d.Armored),
-                (n, g) => MapFoes.Heads(n.Layout) + n.TonightExtra + (rats ? n.Layout.Reinforcements + n.Extra : 0) - n.TonightFewer > g, n => n.ChallengeArmored++);
+                (n, g) => Tonight.LayoutHeads(n, rats) + n.TonightExtra - n.TonightFewer > g, n => n.ChallengeArmored++);
             r.ChallengeHpPct = 100 + Sum(r, c, d => d.HpPct);
             r.ChallengeDamagePct = 100 + Sum(r, c, d => d.DamagePct);
             r.ChallengeHitBonus = Sum(r, c, d => d.Hit);
@@ -422,6 +422,7 @@ namespace NightRun.Rules
             s.PerkGunShy = r.PerkGunShy;
             s.PerkShed = r.PerkShed;
             s.GrudgeHere = n != null && n.Id == r.GrudgeNode;
+            s.GrudgeAllies = s.GrudgeHere && r.GrudgeAllies;
             s.EnemyArmored = n != null ? n.ChallengeArmored : 0;
 
             s.EnemyArmoredFrom = n == null ? 0 : r.Nodes.Where(o => o.Id < n.Id).Sum(o => o.ChallengeArmored);

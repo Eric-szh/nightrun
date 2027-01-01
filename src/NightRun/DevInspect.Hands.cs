@@ -128,7 +128,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "twohand-route", Name = "房间之间：丢下房间，右手仍是“壁垒”霰弹枪",
-                Look = "状态栏'左手　双手持握'一行（和'左手　空'一样高）；右手两行（名字、'弹匣 …　普通弹　备弹 …　伤害 …'）和右边两个小按钮照旧",
+                Look = "右栏左手块写'双手持握'；右手块两行（名字、'弹匣 …　普通弹　备弹 …'）和右边两个小按钮照旧",
                 Stage = () =>
                 {
                     if (RunSession.DevState == null) return Fail("还没出门");
@@ -396,7 +396,7 @@ namespace NightRun
         private static Vector2 Point452(RectTransform rt, int w, int h, float x, float y)
         {
             Canvas canvas = rt.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             return RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(w * x, -h * y, 0f)));
         }
     }
@@ -806,8 +806,8 @@ namespace NightRun
             _steps.Add(new Step { Slug = "dual-pause1", Name = "连拍之后多等几秒（不截图）", Shot = false, Pause = 2.5f, Stage = () => true });
             _steps.Add(new Step
             {
-                Slug = "dual-volley-used", Name = "同一回合再看齐射按钮：压暗，鼠标停在上面（整屏）",
-                Look = "锈橙框里'齐射'按钮暗着；底栏左边提示行写'本回合已齐射。'",
+                Slug = "dual-volley-used", Name = "同一回合再看齐射按钮：体力变多，鼠标停在上面（整屏）",
+                Look = "锈橙框里'齐射'按钮的体力比第一次多；底栏左边提示行也是这个数",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -824,7 +824,8 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
                     string rows = BattleView.DevSkillMenuRows, hint = BattleView.DevSkillHint ?? "";
-                    bool ok = rows.Contains("齐射（" + b.CostOf(ActionType.Volley).Ap + " 行动点，体力 " + b.Cfg.VolleyStamina + "） 暗") && hint.Contains("本回合已齐射。");
+                    bool ok = b.CostOf(ActionType.Volley).Stamina == b.Cfg.VolleyStamina + b.Cfg.SkillRepeatStamina
+                              && rows.Contains("齐射（" + b.CostOf(ActionType.Volley).Ap + " 行动点，体力 " + b.CostOf(ActionType.Volley).Stamina + "）") && hint.Contains("体力 " + b.CostOf(ActionType.Volley).Stamina);
                     return (ok ? "对" : "不对") + "：锈橙框按钮 '" + rows + "'；提示行 '" + hint + "'";
                 }
             });
@@ -888,7 +889,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "dual-cqb-pick", Name = "右手 .22、左手战斗匕首，贴着一个人；抵近选上他（还没确认）",
-                Look = "他身上一块牌子：大字'刀 N%　枪 M%'，小字'3 行动点，体力 3'，灰字'刀命中时射击 +20；未命中时射击 K%''刀：近战 75……''枪：枪 …，抵近 +20'；底栏上面一行'再次点击或按 Enter 键确认。右键取消。'",
+                Look = "他身上一块牌子：大字'刀 N%　枪 M%'，小字伤害和'N 行动点，体力 2'（N 为 3，手枪人机工效 77 起为 2），灰字'刀：近战 75……''枪：枪 …'；他身旁走得到的格子一圈细青框；底栏上面一行'抵近小偷N：点击亮起的格子，从该处出手……'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -915,7 +916,7 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null || _duT1 == null) return "不对：房间没了";
                     string badge = BattleView.DevBadgeText ?? "", hint = BattleView.DevSkillHint ?? "";
-                    bool ok = badge.StartsWith("刀 ") && badge.Contains("枪 ") && badge.Contains("抵近 +" + b.Cfg.CqbShotBonus) && badge.Contains("刀命中时射击 +" + b.Cfg.CqbShotBonus) && hint.StartsWith("再次点击")
+                    bool ok = badge.StartsWith("刀 ") && badge.Contains("枪 ") && hint.StartsWith("抵近") && hint.Contains("亮起的格子")
                               && _note.Contains("抵近（" + b.CostOf(ActionType.Cqb).Ap + " 行动点，体力 " + b.Cfg.CqbStamina + "） 亮");
                     return (ok ? "对" : "不对") + "：" + _note + "；牌子 '" + badge + "'；提示行 '" + hint + "'";
                 }
@@ -923,7 +924,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "dual-cqb-hit", Name = "再点他一下：抵近，先刀后枪",
-                Look = "记录'抵近：以刀攻击小偷N。'接刀的结果，再'抵近：贴身射击小偷N，命中 +20。'（刀没中写'抵近：贴身射击小偷N。'）接枪的结果；刀把他放倒了就没有枪那一行",
+                Look = "记录'抵近：以刀攻击小偷N。'接刀的结果，再'抵近：贴身射击小偷N。'接枪的结果；刀把他放倒了就没有枪那一行；刀中了最后一行'可免费移动 1 格。'",
                 LogTail = 8,
                 Stage = () =>
                 {
@@ -941,9 +942,8 @@ namespace NightRun
                     var steps = b.Events.Skip(_duFrom).Where(e => e.Type == EventType.CqbStep).ToList();
                     bool blade = steps.Any(e => e.Amount == 0), gun = steps.Any(e => e.Amount == 1);
                     bool knifeHit = b.Events.Skip(_duFrom).Any(e => e.Type == EventType.MeleeHit && e.TargetId == _duT1.Id);
-                    bool gunRight = !gun || steps.First(e => e.Amount == 1).From.Y == (knifeHit ? 1 : 0);
-                    bool ok = blade && (gun || _duT1.Down) && gunRight && BattleView.DevLogHas("抵近：以刀攻击");
-                    return (ok ? "对" : "不对") + "：刀那一步 " + blade + "，枪那一步 " + gun + "（刀中 " + knifeHit + "，枪那一步记的刀中 " + (gun ? steps.First(e => e.Amount == 1).From.Y.ToString() : "-") + "）；他倒下 " + _duT1.Down
+                    bool ok = blade && (gun || _duT1.Down) && b.Player.FreeSteps == (knifeHit ? b.Cfg.CqbAwayCells : 0) && BattleView.DevLogHas("抵近：以刀攻击");
+                    return (ok ? "对" : "不对") + "：刀那一步 " + blade + "，枪那一步 " + gun + "（刀中 " + knifeHit + "，免费步 " + b.Player.FreeSteps + "）；他倒下 " + _duT1.Down
                          + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(6).ToArray());
                 }
             });

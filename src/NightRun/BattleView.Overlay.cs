@@ -288,32 +288,56 @@ namespace NightRun
         }
 
 
+        private static readonly Dictionary<string, string[]> BarFaces = new Dictionary<string, string[]>
+        {
+            { "button:move", new[] { "nr_icon_move", "nightrun.battle.btn_move" } },
+            { "button:fire", new[] { "nr_icon_fire", "nightrun.battle.btn_attack" } },
+            { "button:charge", new[] { "nr_icon_act_charge", "nightrun.battle.btn_charge" } },
+            { "button:aim", new[] { "nr_icon_aim", "nightrun.battle.btn_aim" } },
+            { "button:undo", new[] { "nr_icon_undo", "nightrun.battle.btn_undo" } },
+            { "button:intents", new[] { "nr_icon_intent", "nightrun.battle.btn_intent" } },
+            { "button:end", new[] { "nr_icon_end", "nightrun.battle.btn_end" } },
+        };
+
+        private static string IconOf(string button) { return BarFaces[button][0]; }
+        private static string WordOf(string button) { return Loc.T(BarFaces[button][1]); }
+
+
+        private static bool BarUsable(string button)
+        {
+            string why;
+            switch (button)
+            {
+                case "button:move": return !_b.IsOver && _b.MoveReachNow > 0;
+
+                case "button:fire": return !BoltBlocksFire() && !BandBlocksFire() && (AnyFoeInSights() || !_b.IsOver && ShotgunHandNow());
+                case "button:charge": return !_b.IsOver && ChargeWhy() == null;
+                case "button:aim": return CanDo(BattleAction.Aim(_hand), out why);
+                case "button:undo": return _b.CanUndoMove;
+                default: return true;
+            }
+        }
+
+
         private static bool DrawBarButtons()
         {
             _barDrawn = true;
             Unit p = _b.Player;
             string why;
-            bool canAim = CanDo(BattleAction.Aim(_hand), out why);
-            bool canReload = false;
-            for (int h = 0; h < 2; h++)
-                if (CanDo(BattleAction.Reload(h), out why)) canReload = true;
             bool canLeave = CanDo(BattleAction.Leave(), out why);
-            bool anyFoe = false;
-            foreach (Unit u in _b.Units) if (IsButtonFoe(u) && InSights(p, u)) anyFoe = true;
 
-            SetBtn(_btnMove, Loc.T("nightrun.battle.btn_move"), !_b.IsOver && _b.MoveReachNow > 0, _pendMove || _moveMode);
+            SetBtn(_btnMove, WordOf("button:move"), BarUsable("button:move"), _pendMove || _moveMode);
 
-            SetBtn(_btnFire, Loc.T("nightrun.battle.btn_attack"), !BoltBlocksFire() && !BandBlocksFire() && (anyFoe || (!_b.IsOver && ShotgunHandNow())), PendingTarget() != null || FanOn());
+            SetBtn(_btnFire, WordOf("button:fire"), BarUsable("button:fire"), PendingTarget() != null || FanOn());
             bool chargeOn = _trapMode == SkillPickCharge;
-            SetBtn(_btnCharge, Loc.T("nightrun.battle.btn_charge"), !_b.IsOver && (chargeOn || ChargeWhy() == null), chargeOn);
-            SetBtn(_btnAim, Loc.T("nightrun.battle.btn_aim"), canAim, false);
+            SetBtn(_btnCharge, WordOf("button:charge"), !_b.IsOver && chargeOn || BarUsable("button:charge"), chargeOn);
+            SetBtn(_btnAim, WordOf("button:aim"), BarUsable("button:aim"), false);
             SetBtn(_btnBreathe, Loc.T("nightrun.skill.breathe"), !_b.IsOver && SkillWhy(SkillRow.Breathe) == null, false);
             DrawSkillButtons();
             AskSquad();
             DrawAllyBar();
             DrawActStates();
-            SetBtn(_btnReload, Loc.T("nightrun.battle.btn_reload"), canReload, false);
-            SetBtn(_btnUndo, Loc.T("nightrun.battle.btn_undo"), _b.CanUndoMove, false);
+            SetBtn(_btnUndo, WordOf("button:undo"), BarUsable("button:undo"), false);
 
             bool reportRed = !_b.IsOver && _b.Reporters().Count > 0;
             if (_btnLeave != null)

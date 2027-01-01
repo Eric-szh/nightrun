@@ -241,9 +241,9 @@ namespace NightRun
                 WeaponSpec w = o.Held.Weapon;
                 FireMode was = w.Mode;
                 w.Mode = FireMode.Harm;
-                string harm = RunSession.DevHandLine(1);
+                string harm = GameBridge.HandDetail(o);
                 w.Mode = FireMode.Stun;
-                string stun = RunSession.DevHandLine(1);
+                string stun = GameBridge.HandDetail(o);
                 w.Mode = was;
                 bool ok = harm == Loc.T("nightrun.tip.hand_blunt", w.Damage) && stun == Loc.T("nightrun.tip.hand_shock", w.Damage);
                 return (ok ? "对" : "不对") + "：伤害档 " + harm + "；击晕档 " + stun;

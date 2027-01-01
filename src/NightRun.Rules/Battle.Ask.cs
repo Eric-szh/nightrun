@@ -830,8 +830,7 @@ namespace NightRun.Rules
         public bool MySkillUsedUp(ActionType t)
         {
             if (t == ActionType.HandShot) return HandUse.BladeAway(this, Player);
-            if (t == ActionType.Charge) return Player.ChargeUsed;
-            return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed;
+            return t == ActionType.Charge && Player.ChargeUsed;
         }
 
         public bool MyHandBlade { get { return MyHandShotDamage > 0; } }

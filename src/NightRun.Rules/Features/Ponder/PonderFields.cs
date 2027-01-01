@@ -125,7 +125,7 @@ namespace NightRun.Rules
             Key("sec", "say 停几秒，不写照字数算", "Seconds a say stays, by length if left out", (d, v) => Seconds(v, n => d.Step.Ms = n)),
             Key("to", "do 对谁，写 foes 里的名字", "Who the do is aimed at, a name from foes", (d, v) => Person(d.Of, v, x => d.Step.To = x)),
             Key("cell", "do 走到、冲到、按钮点的那一格，{ x, y }；冲锋不写就挑头一格", "Tile to walk to, charge to or press the button on, { x, y }; a charge picks the first one if left out", (d, v) => Cell(v, c => d.Step.Cell = c)),
-            Key("times", "do 做几次，或 hurt（做到护甲挡不住）、down（做到他倒下）；弹匣空了、点不够了自己换弹、结束回合，每次都要打中（写了 want 照 want）", "How many times, or hurt (until armor no longer stops it all) or down (until they fall); reloads and ends turns on its own, every shot hits unless want says otherwise", Times),
+            Key("times", "do 做几次，或 hurt（做到护甲挡不住）、down（做到他倒下），这两种要有 to；弹匣空了、点不够了自己换弹、结束回合，每次都要打中（写了 want 照 want）", "How many times, or hurt (until armor no longer stops it all) or down (until they fall), both of which need to; reloads and ends turns on its own, every shot hits unless want says otherwise", Times),
             Key("want", "哪几发要中，1 中 0 不中，\"100100\"；不写不挑", "Which shots hit, 1 or 0, \"100100\"; not chosen if left out", (d, v) =>
             {
                 var s = v as string;
@@ -161,9 +161,38 @@ namespace NightRun.Rules
         {
             var d = new PonderDef(source, name);
             if (!Table.Read(d, row ?? new Row(), FieldLog.Say(source, d.What))) return null;
+            string wrong = Wrong(d);
+            if (wrong != null) { ModRegistry.Say(d.What, wrong + "，整条不收"); return null; }
             foreach (PonderSide f in d.Foes.Values)
                 if (f.At.X < 0 || f.At.Y < 0 || f.At.Y >= d.Map.Length || f.At.X >= d.Map[0].Length || d.Map[f.At.Y][f.At.X] != '.') { ModRegistry.Say(d.What, "foes 有人站的格 " + f.At + " 不是空地，整条不收"); return null; }
             return d;
+        }
+
+
+        private static string Wrong(PonderDef d)
+        {
+            var shown = new HashSet<string>(d.Steps.Where(s => s.Kind == PonderKind.Show).Select(s => s.What));
+            var away = new HashSet<string>(shown);
+            bool gun = d.Hero.Gun != null || d.Steps.Any(s => s.Kind == PonderKind.Hold && s.Side.Gun != null);
+            for (int i = 0; i < d.Steps.Length; i++)
+            {
+                PonderStep s = d.Steps[i];
+                string here = "steps[" + i + "] ", who = null;
+                switch (s.Kind)
+                {
+                    case PonderKind.Show: away.Remove(s.What); continue;
+                    case PonderKind.Hide: away.Add(s.What); continue;
+                    case PonderKind.Reset: away = new HashSet<string>(shown); continue;
+                    case PonderKind.Hover: case PonderKind.Select: case PonderKind.Menu: case PonderKind.Tag: who = s.What; break;
+                    case PonderKind.Do: who = s.To; break;
+                    case PonderKind.Foe: who = s.By; break;
+                }
+                if (who != null && away.Contains(who)) return here + who + " 不在场上";
+                if (s.Slow > 0 && s.Click && !s.Off && s.Kind == PonderKind.Do && s.What == "ammo" && d.Steps.Skip(i + 1).Count(x => x.Kind == PonderKind.Say && !x.Off) < s.Slow)
+                    return here + "的 slow 是 " + s.Slow + "，后面的 say 不够这么多句";
+                if (!gun && (s.At == PonderDef.You + ".ammo" || s.At == PonderDef.You + ".accuracy")) return here + "指着 " + s.At + "，可主角没有枪";
+            }
+            return null;
         }
 
 
@@ -314,6 +343,7 @@ namespace NightRun.Rules
                 if (s.Kind == PonderKind.Do && PonderMoves.Consumes(s.What) && s.Item == null) return here + " 的 " + s.What + " 要写 item";
                 if (s.Kind == PonderKind.Do && PonderMoves.Of(s.What).Aimed && s.To == null) return here + " 的 " + s.What + " 要写 to";
                 if (s.Kind == PonderKind.Do && s.What == "band" && (s.Cell == null || s.Cell2 == null)) return here + " 的 band 要写 cell 和 cell2";
+                if (s.Repeats && s.Until != PonderUntil.Times && s.To == null) return here + " 的 times 写 hurt、down 要有 to";
                 if (s.As != null && !names.Add(s.As)) return here + " 的 as 和前面重名";
                 l.Add(s);
             }

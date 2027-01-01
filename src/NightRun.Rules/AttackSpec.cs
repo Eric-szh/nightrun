@@ -41,9 +41,12 @@ namespace NightRun.Rules
 
         internal readonly HitSource Cause;
 
-        internal Blow(ArmorCutResult cut, WeaponClass cls, bool nonLethal, bool zap, int stunTurns, bool holdShout, ArmorStrike strike, bool silent, WeaponSpec weapon, HitSource cause)
+        internal readonly int Crit;
+
+        internal Blow(ArmorCutResult cut, WeaponClass cls, bool nonLethal, bool zap, int stunTurns, bool holdShout, ArmorStrike strike, bool silent, WeaponSpec weapon, HitSource cause, int crit)
         {
             Cause = cause;
+            Crit = crit;
             Weapon = weapon;
             Dmg = cut.Dmg; Absorbed = cut.Absorbed; Guarded = cut.Guarded;
             Cls = cls; NonLethal = nonLethal; Zap = zap; StunTurns = stunTurns; HoldShout = holdShout; Strike = strike; Silent = silent;

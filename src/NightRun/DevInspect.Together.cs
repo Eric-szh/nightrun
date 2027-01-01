@@ -130,7 +130,7 @@ namespace NightRun
                     if (rt == null || rt.rect.width < 2f || rt.rect.height < 2f) continue;
                     rt.GetWorldCorners(corners);
                     Canvas c = rt.GetComponentInParent<Canvas>();
-                    Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+                    Camera cam = WindowArea.CamOf(c);
                     Vector2 mid = RectTransformUtility.WorldToScreenPoint(cam, (corners[0] + corners[2]) * 0.5f);
                     n++;
                     if (mid.x < 0f || mid.y < 0f || mid.x > Screen.width || mid.y > Screen.height)

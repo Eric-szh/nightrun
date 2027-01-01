@@ -143,7 +143,7 @@ namespace NightRun
             RectTransform rt = _tab != null ? _tab.rectTransform : null;
             if (rt == null) return false;
             Canvas c = rt.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 at;
             return RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, cam, out at)
                    && at.x >= 0f && at.x <= _tab.widthPixels && at.y <= 0f && at.y >= -_tab.heightPixels;

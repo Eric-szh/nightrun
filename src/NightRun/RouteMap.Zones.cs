@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -39,7 +40,7 @@ namespace NightRun
             {
                 if (z.Color == null) continue;
                 int c = z.Color.Value;
-                _siteZones[z.Id] = new ZoneLook { Id = z.Id, Color = new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255), Name = z.NameKey.Length > 0 ? Loc.T(z.NameKey) : null };
+                _siteZones[z.Id] = new ZoneLook { Id = z.Id, Color = Ui.Rgb(c), Name = z.NameKey.Length > 0 ? Loc.T(z.NameKey) : null };
             }
         }
 
@@ -55,42 +56,43 @@ namespace NightRun
         private static ZoneLook LookOf(RouteNode n) { return n.Unknown ? UnknownLook : ZoneOf(n); }
 
 
-        private static bool Zoned(Route route) { return GateTrip.On(route) || _siteZones.Count > 0 || route.Nodes.Exists(n => n.Unknown); }
+        private static bool Zoned(Route route) { return GateTrip.On(route) || _siteZones.Count > 0 || route.Nodes.Exists(n => n.Unknown || ZoneOf(n.Theme) != null); }
 
 
         private static bool Bare(RouteNode n) { return n.Kind == RoomKind.Stop && !n.Done; }
 
-        private static readonly ZoneLook[] ZoneLooks =
-        {
-            new ZoneLook { Id = "lobby", Framed = true, Color = new Color32(150, 128, 200, 255) },
-            new ZoneLook { Id = "med", Framed = true, Color = new Color32(88, 172, 200, 255) },
-            new ZoneLook { Id = "sec", Framed = true, Color = new Color32(196, 176, 66, 255) },
-            new ZoneLook { Id = "eng", Framed = true, Color = new Color32(226, 132, 48, 255) },
-            new ZoneLook { Id = "ser", Framed = true, Color = new Color32(206, 88, 118, 255) },
-        };
 
-        private const string ZonePrefix = "nightrun.theme.upper_";
+        private static readonly Dictionary<string, ZoneLook> ZoneLooks = UpperZones.All.ToDictionary(z => z.Id,
+            z => new ZoneLook { Id = z.Id, Framed = true, Color = Ui.Rgb(z.Frame) });
+
         private const float ZonePad = 10f, ZoneLabelH = 30f, ZoneLabelSize = 22f, PlainNameSize = 28f;
+
 
         private static ZoneLook ZoneOf(string theme)
         {
-            if (string.IsNullOrEmpty(theme) || !theme.StartsWith(ZonePrefix)) return null;
-            string rest = theme.Substring(ZonePrefix.Length);
-            foreach (ZoneLook z in ZoneLooks) if (rest == z.Id || rest == z.Id + "_out") return z;
-            return null;
+            RoomTheme t = RoomThemes.Find(theme);
+            UpperZone z = t != null ? UpperZones.OfLook(t.Look) : null;
+            return z != null ? ZoneLooks[z.Id] : null;
         }
 
 
         private static string ZoneRoomTitle(RouteNode n)
         {
-            return ZoneOf(n.Theme) != null ? Loc.T(n.Theme + ".short") : null;
+            return ZoneOf(n.Theme) != null ? ThemeWord(n.Theme + ".short") : null;
         }
 
 
         private static string ZoneLoot(RouteNode n)
         {
             if (n.CardText != null) return Loc.T(n.CardText);
-            return KeyCards.DeptOfTheme(n.Theme) > 0 && ZoneOf(n.Theme) != null ? Loc.T(n.Theme + ".loot") : null;
+            return KeyCards.DeptOfTheme(n.Theme) > 0 && ZoneOf(n.Theme) != null ? ThemeWord(n.Theme + ".loot") : null;
+        }
+
+
+        private static string ThemeWord(string key)
+        {
+            string s = Loc.T(key);
+            return s != key ? s : null;
         }
 
         private static readonly Color ZoneLootColor = new Color32(255, 219, 130, 255);

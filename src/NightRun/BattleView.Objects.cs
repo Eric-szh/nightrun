@@ -359,7 +359,7 @@ namespace NightRun
 
                     using (Stands(StandKind.Door)) foreach (Door d in _b.Doors) if (d.Pos == c) DrawDoor(d, x, y, px, py);
 
-                    using (Stands(StandKind.Wall)) DrawSceneLamps(c, px, py);
+                    using (Stands(StandKind.Lamp)) DrawSceneLamps(c, px, py);
                     using (Stands(StandKind.Wall)) DrawWallMarks(c, px, py);
 
                     DevCellRecordsTake(ci);
@@ -437,7 +437,7 @@ namespace NightRun
                 foreach (PoolsState.Pool p in PoolsState.All(_b))
                 {
                     if (p.Kind.Form != GroundForm.Patch || edge && !HarmsYou(p.Pos)) continue;
-                    Sprite s = JoinedPicture(p) ?? GroundPicture(p);
+                    Sprite s = PatchPicture(p);
                     if (s == null) continue;
                     float w = ArtSize(s).x, h = ArtSize(s).y, x = _ox + (p.Pos.X + 0.5f) * _cell - w / 2f, y = _oy + (p.Pos.Y + 0.5f) * _cell - h / 2f;
                     RectTransform layer = p.Kind.Upright ? _standPatches : _patchLayer;
@@ -465,7 +465,7 @@ namespace NightRun
         {
             var cells = new HashSet<Pos>();
             foreach (PoolsState.Pool p in PoolsState.All(_b))
-                if (p.Kind.Form == GroundForm.Patch && HarmsYou(p.Pos) && (JoinedPicture(p) ?? GroundPicture(p)) == null) cells.Add(p.Pos);
+                if (p.Kind.Form == GroundForm.Patch && HarmsYou(p.Pos) && PatchPicture(p) == null) cells.Add(p.Pos);
             string now = OutlineKey(cells, HarmEdge);
             if (_harmEdges != null && now == _harmSig) return;
             _harmSig = now;
@@ -476,6 +476,9 @@ namespace NightRun
 
 
         private static readonly int[,] JoinDirs = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } };
+
+
+        private static Sprite PatchPicture(PoolsState.Pool p) { return JoinedPicture(p) ?? GroundPicture(p); }
 
 
         private static Sprite JoinedPicture(PoolsState.Pool p)
@@ -769,17 +772,6 @@ namespace NightRun
         private static readonly Color DoorHazard = new Color(0.86f, 0.66f, 0.24f);
 
 
-
-
-
-
-
-
-
-
-
-
-
         private static void DrawDoor(Door d, int x, int y, float px, float py)
         {
             if (d.Shutter) { DrawShutter(d, x, y, px, py); DrawShutterBeat(d, px, py); return; }
@@ -790,11 +782,10 @@ namespace NightRun
 
             if (Sprite(_objectLayer, DoorFront(d), px, py, false))
             {
-                if (locked && Art.Get("nr_door_locked") == null)
-                    Ui.Box(_objectLayer, px + _cell * 0.39f, py + _cell * 0.36f, _cell * 0.22f, _cell * 0.24f, Ui.Warn);
+                if (locked && Art.Get("nr_door_locked") == null) LockMark(px, py);
                 return;
             }
-            if (locked) { Block(px, py, 0f, 0.45f, ColDoor); Ui.Box(_objectLayer, px + _cell * 0.39f, py + _cell * 0.36f, _cell * 0.22f, _cell * 0.24f, Ui.Warn); return; }
+            if (locked) { Block(px, py, 0f, 0.45f, ColDoor); LockMark(px, py); return; }
             if (!d.Open) Block(px, py, 0f, 0.45f, ColDoor);
             else
             {
@@ -805,11 +796,25 @@ namespace NightRun
         }
 
 
+        private static void LockMark(float px, float py) { Ui.Box(_objectLayer, px + _cell * 0.39f, py + _cell * 0.36f, _cell * 0.22f, _cell * 0.24f, Ui.Warn); }
+
+
         private static string DoorFront(Door d)
         {
             if (d.Shutter) return d.Open ? "nr_shutter_open" : "nr_shutter";
             return DoorKey(d.Open ? "nr_door_open" : d.Locked && Art.Get("nr_door_locked") != null ? "nr_door_locked" : "nr_door", d);
         }
+
+
+
+
+
+
+
+
+
+
+
 
         private static void DoorSide(int x, int y, float px, float py, bool open, bool locked, Door d = null)
         {
@@ -838,7 +843,7 @@ namespace NightRun
             for (float sy = py - h + _cell * 0.08f; sy < py + _cell - h - _cell * 0.06f; sy += _cell * 0.22f)
                 Ui.Box(_objectLayer, lx, sy, leafW, _cell * 0.08f, DoorHazard);
             Ui.Box(_objectLayer, lx, py + _cell - h, leafW, h, DoorLeafDark);
-            if (locked) Ui.Box(_objectLayer, px + _cell * 0.39f, py + _cell * 0.36f, _cell * 0.22f, _cell * 0.24f, Ui.Warn);
+            if (locked) LockMark(px, py);
         }
 
 

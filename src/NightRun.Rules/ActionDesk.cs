@@ -152,7 +152,7 @@ namespace NightRun.Rules
             if (!b.CanDo(actor, a.Type)) return ActionQuote.No("actor");
             ActionTraits kind = ActionTraits.Of(a.Type);
             if (b.PerkGunShy && kind.IsGun && b.IsYou(actor)) return ActionQuote.No("gunshy");
-            int grip = kind.Walks ? b.HeldBreakCost(actor) : 0;
+            int grip = ActionTraits.WalksIn(a, actor) ? b.HeldBreakCost(actor) : 0;
             if (grip == 0) return Check(b, actor, a);
             if (actor.AP < grip) return ActionQuote.No("held", grip, actor.AP);
             actor.AP -= grip;
@@ -234,7 +234,7 @@ namespace NightRun.Rules
                 case ActionType.Shoot: case ActionType.ShootAt: PerformShoot(b, actor, q); break;
                 case ActionType.Band: PerformBand(b, actor, q); break;
                 case ActionType.Volley: PerformVolley(b, actor, q); break;
-                case ActionType.Cqb: PerformCqb(b, actor, q); break;
+                case ActionType.Cqb: return PerformCqb(b, h, actor, q);
                 case ActionType.Watch: case ActionType.Snipe: PerformWatch(b, h, actor, q); break;
                 case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.PowerShock: PerformMelee(b, h, actor, q); break;
                 case ActionType.TwinStrike: PerformTwinStrike(b, actor, q); break;

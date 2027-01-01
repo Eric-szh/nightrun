@@ -38,16 +38,17 @@ namespace NightRun
         {
             if (_playing) return;
             _meet = true;
-            int charge;
-            Unit run = _strikeAsk == null && ModSettings.ShoulderCam ? ChargeTarget(out charge) : null;
+            Func<Pos, BattleAction> to;
+            Unit run = _strikeAsk == null && ModSettings.ShoulderCam ? LandingTarget(out to) : null;
             StrikeAsk ask = run != null ? RunAsk(run.Id, _b.Player.Pos) : _strikeAsk;
             List<WarmShot> shots = WarmShots(ask);
             int me = _b.Player.Id;
             float yaw = ask != null ? StrikeView.YawOf(ask) : 0f;
+            StrikeMove move = run != null ? _runPick.Move : _strikePick.Move;
             int gun = GunHand();
             WeaponSpec with = gun >= 0 ? _b.WeaponInHand(gun) : null;
             bool quick = false, cuts = ask != null && ask.Side, shoots = !cuts || _trapMode == SkillPickCqb;
-            string key = me + "," + _trapMode + "," + _hand + cuts + shoots + "," + PosOf(me) + "," + yaw + "," + gun + "," + (with != null ? with.Id + "," + _b.ModeOf(with).Mode : "");
+            string key = me + "," + _trapMode + "," + _hand + cuts + shoots + "," + PosOf(me) + "," + yaw + "," + gun + "," + (with != null ? with.Id + "," + _b.ModeOf(with).Mode : "") + (ask != null && move.Fades ? "f" : "");
             foreach (WarmShot s in shots) key += "|" + s.Him + "," + s.Hand + "," + s.At;
             if (key == _warmFor) return;
             _warmFor = key;
@@ -55,8 +56,19 @@ namespace NightRun
             _turnsLeft = 0;
             _warmNew = true;
             if (shots.Count == 0) return;
-            if (ask != null) WarmTurns(yaw);
-            _turnsLeft = _warm.Count;
+            if (ask != null)
+            {
+                float lo, hi;
+                if (_strike != null && !_strike.Leaving)
+                {
+                    _strike.Swings(yaw, out lo, out hi);
+                    WarmTurns(lo, hi, false);
+                    _turnsLeft = _warm.Count;
+                }
+                move.Swings(yaw, out lo, out hi);
+                WarmTurns(lo, hi, !move.Fades);
+            }
+            if (_turnsLeft == 0) _turnsLeft = _warm.Count;
             if (_talk != null) return;
             Pos stand = PosOf(me);
             _warm.Enqueue(() => { int x, y, w, h; ShotLitAt(stand, out x, out y, out w, out h); });
@@ -86,14 +98,13 @@ namespace NightRun
         }
 
 
-        private static void WarmTurns(float yaw)
+        private static void WarmTurns(float lo, float hi, bool board)
         {
-            float near = StrikeShots.CloseYaw(yaw), lo = Mathf.Min(0f, near, yaw), hi = Mathf.Max(0f, near, yaw);
             foreach (Unit u in _b.Units)
             {
                 FigureActor a = ActorOf(u.Id);
                 if (a == null) continue;
-                a.WarmTurn(_warm, lo, hi, null);
+                if (board) a.WarmTurn(_warm, lo, hi, null);
                 a.WarmTurn(_warm, lo, hi, StrikeView.CrouchIn(_strikeAsk, PosOf(u.Id)));
             }
             foreach (FigureLies body in _objectLayer.GetComponentsInChildren<FigureLies>()) body.WarmTurn(_warm, lo, hi);
@@ -136,11 +147,11 @@ namespace NightRun
             foreach (Unit u in _b.Units)
             {
                 _pendTargetId = u.Id;
-                int hand;
-                StrikeAsk ask = PendingTarget() == null ? null : AskStrike() ?? (ChargeTarget(out hand) != null ? RunAsk(u.Id, _b.Player.Pos) : null);
+                Func<Pos, BattleAction> to;
+                StrikeAsk ask = PendingTarget() == null ? null : AskStrike() ?? (LandingTarget(out to) != null ? RunAsk(u.Id, _b.Player.Pos) : null);
                 if (ask == null) continue;
                 DrawAim(_b.Player);
-                var view = new StrikeView(ask);
+                var view = new StrikeView(ask, new MovePick { Move = StrikeMove.Full });
                 view.Rehearse();
                 RehearseShot(u.Id);
                 Canvas.ForceUpdateCanvases();
@@ -227,7 +238,7 @@ namespace NightRun
             if (_warmNew) { _warmNew = false; return; }
             if (_compile.Count == 0 && _meet && !_met) { _meet = false; WarmTalk(); return; }
             long from = Hitch.Now();
-            double most = _strike == null && _turnsLeft > 0 ? WarmHurry : WarmFor;
+            double most = (_strike == null || _strike.Waits) && _turnsLeft > 0 ? WarmHurry : WarmFor;
             while (_warm.Count > 0 && Hitch.Ms(from) < most) { _warm.Dequeue()(); if (_turnsLeft > 0) _turnsLeft--; }
             while (_compile.Count > 0 && Hitch.Ms(from) < WarmFor) _compile.Dequeue().MethodHandle.GetFunctionPointer();
         }

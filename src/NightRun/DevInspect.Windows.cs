@@ -1150,7 +1150,7 @@ namespace NightRun
             Canvas c = t != null ? t.GetComponentInParent<Canvas>() : null;
             if (c == null) return null;
             c = c.rootCanvas;
-            return c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
+            return WindowArea.CamOf(c);
         }
 
 

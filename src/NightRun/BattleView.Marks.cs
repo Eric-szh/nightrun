@@ -100,6 +100,7 @@ namespace NightRun
             SceneMarksState.Mark m = mine[mine.Count - 1];
             m.No += ShotNo;
             if (hole != null) { hole.Mark = m.No; hole.Low = y < 0f ? -y : 1f - y; }
+            _wallHoles.RemoveAll(h => h.Mark >= 0 && !mine.Exists(k2 => k2.No + ShotNo == h.Mark));
             RectTransform layer = k.OnWall ? _objS[cell.Y * _b.Grid.W + cell.X] : _markLayer;
             DrawMark(layer, k, m, _ox + cell.X * _cell, _oy + cell.Y * _cell);
         }

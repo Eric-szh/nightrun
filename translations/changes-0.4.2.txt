@@ -1,0 +1,99 @@
+Added (55)
+  nightrun.status.light_src_item,"Source: the {0} in your Utility slot."
+  nightrun.status.fear,"Afraid"
+  nightrun.status.fear_tip,"Afraid: Hit -{0}, will not move closer to you."
+  nightrun.tip.ammo_left,"[Night Run] {0}: {1} rounds per item, {2} left"
+  nightrun.tip.drag_repair_rest,"{0} can only be repaired in the store or a rest room."
+  nightrun.run.challenge_light_ally,"The “Traveling Light” challenge is selected. Also counted as weapons: {0}. Together with what is in your hands, you may set out with only one."
+  nightrun.gear.light_locked_ally,"Can't insert {0} into {1}: the “Traveling Light” challenge already counts {2} as your weapon."
+  nightrun.route.armor_value,"Durability {0}"
+  nightrun.battle.et_fear,"Afraid"
+  nightrun.skill.log_feared,"{0} is afraid."
+  nightrun.skill.log_fear_worn,"{0} is no longer afraid."
+  nightrun.skill.why_reach_cqb,"Cannot get next to {0}."
+  nightrun.skill.why_reach_row_cqb,"No enemy within Point-Blank reach."
+  nightrun.skill.cqb_picked,"Point-Blank {0}: click a lit tile to attack from there; click {0} again or press {1} for the nearest tile. Right-click to cancel."
+  nightrun.skill.badge_cqb_cell,"Click to move here and attack"
+  nightrun.modcfg.page_combat,"Combat"
+  nightrun.modcfg.page_visuals,"Visuals"
+  nightrun.modcfg.page_sound,"Sound"
+  nightrun.modcfg.page_interface,"Interface"
+  nightrun.modcfg.page_rules,"Rules"
+  nightrun.modcfg.page_new_items,"New Items"
+  nightrun.modcfg.page_loot,"Loot"
+  nightrun.modcfg.shoulder_cam_opt_off,"Off"
+  nightrun.modcfg.shoulder_cam_opt_full,"Full"
+  nightrun.modcfg.shoulder_cam_quick,"Quick camera view"
+  nightrun.modcfg.shoulder_cam_opt_quick,"Quick"
+  nightrun.modcfg.shoulder_cam_opt_auto,"Auto"
+  nightrun.modcfg.shoulder_cam_quick_tip,"The view used by Quick and Auto. Shoulder: behind your shoulder. High angle: both sides seen from above."
+  nightrun.modcfg.shoulder_cam_quick_opt_shoulder,"Shoulder"
+  nightrun.modcfg.shoulder_cam_quick_opt_high,"High angle"
+  nightrun.notice.0_4_2.tab,"0.4.2"
+  nightrun.notice.0_4_2.title,"Version 0.4.2"
+  nightrun.notice.0_4_2.1,"Over-the-shoulder view shows distance;\nsniper scope, Quick and Auto camera."
+  nightrun.notice.0_4_2.2,"Point-Blank and volley can be repeated in a turn."
+  nightrun.notice.0_4_2.3,"Armor can be repaired in rest rooms."
+  nightrun.notice.0_4_2.4,"Clearer route map; settings split into tabs."
+  nightrun.notice.0_4_2.5,"Modding interface updates and a batch of fixes."
+  nightrun.pick.title,"Choose Materials"
+  nightrun.pick.cancel,"Cancel"
+  nightrun.pick.need,"{0}: {1} needed, {2} chosen"
+  nightrun.pick.use,"Use"
+  nightrun.pick.pick,"Choose"
+  nightrun.pick.unpick,"Unchoose"
+  nightrun.pick.ok,"Confirm"
+  nightrun.pick.plain,"Also taken: {0} ×{1}."
+  nightrun.pick.value,"Value {0}"
+  nightrun.pick.learned,"{0} ({1}% learned)"
+  nightrun.pick.honed,"Honed"
+  nightrun.pick.none,"Plain"
+  nightrun.pick.in,"In {0}"
+  nightrun.pick.store,"In storage"
+  nightrun.pick.counter,"On the counter"
+  nightrun.pick.prev,"Previous"
+  nightrun.pick.next,"Next"
+  nightrun.turret.hidden,"This target is fully hidden."
+Changed (10)
+  nightrun.skill.volley_tip
+    old: "Volley ({0} AP, {1} Stamina): fire each gun once, at one target or two, Hit -{2} per shot. Once per turn."
+    new: "Volley ({0} AP, {1} Stamina): fire each gun once, at one target or two, Hit -{2} per shot. Each repeat in the same turn costs +{3} Stamina."
+  nightrun.skill.volley_tip_plain
+    old: "Volley ({0} AP, {1} Stamina): fire each gun once, at one target or two. Once per turn."
+    new: "Volley ({0} AP, {1} Stamina): fire each gun once, at one target or two. Each repeat in the same turn costs +{2} Stamina."
+  nightrun.skill.cqb_tip
+    old: "Point-Blank ({0} AP, {1} Stamina): attack an adjacent person with the blade, then fire at point-blank range; if the blade hits, the shot gets Hit +{2}. Once per turn."
+    new: "Point-Blank ({0} AP, {1} Stamina): move up to {2} tile(s) to reach a person, attack with the blade, then fire at point-blank range; if the blade hits, you may move {3} tile(s) for free afterwards. Each repeat in the same turn costs +{4} Stamina."
+  nightrun.skill.cqb_pick
+    old: "Point-Blank: click an adjacent person ({0} AP, {1} Stamina). Right-click to cancel."
+    new: "Point-Blank: click a person who is adjacent or within reach of a {2}-tile move ({0} AP, {1} Stamina). Right-click to cancel."
+  nightrun.modcfg.shoulder_cam_tip
+    old: "When you select a target, the view moves behind your shoulder or to the side. When off, the board view is always used."
+    new: "Changes the view when you select a target. Full moves in on the target first, then behind your shoulder; Quick cuts straight behind your shoulder and moves the camera when you change targets; Auto uses Quick, with Full for elites, bosses and high expected damage, and occasionally for other attacks."
+  nightrun.ponder.pistol.63
+    old: "With a one-handed gun in each hand you can Volley: both guns fire at once, once per turn."
+    new: "With a one-handed gun in each hand you can Volley: both guns fire at once. Each further Volley in the same turn costs more Stamina."
+  nightrun.ponder.combo.102
+    old: "With a one-handed gun and a blade you can close in: stab, then shoot; if the stab lands, the shot gets +{CqbShotBonus} hit chance."
+    new: "With a one-handed gun and a blade you can use Point-Blank: move up to {CqbStepCells} tile(s) to reach a person, stab, then shoot; if the stab lands, you may move {CqbAwayCells} tile(s) for free afterwards."
+  nightrun.status.haste_tip
+    old: "Dream Dust: move and charge range +{0} (layers: {1})."
+    new: "Dream Dust: every move +{0} tile(s), including Charge, Point-Blank and free moves (layers: {1})."
+  nightrun.status.haste_tip_next
+    old: "Dream Dust: move and charge range +{0} in the next room (layers: {1})."
+    new: "Dream Dust: every move +{0} tile(s) in the next room, including Charge, Point-Blank and free moves (layers: {1})."
+  nightrun.log.hasted
+    old: "Dream Dust {0} layer(s): move and charge range +{1}."
+    new: "Dream Dust {0} layer(s): every move +{1} tile(s)."
+Removed (11)
+  nightrun.run.two_handed
+  nightrun.run.gun_line
+  nightrun.run.gun_line_jam
+  nightrun.run.gun_line_cell
+  nightrun.run.gun_line_cell_jam
+  nightrun.skill.why_used_volley
+  nightrun.skill.why_used_cqb
+  nightrun.skill.badge_cqb_note
+  nightrun.skill.hit_cqb
+  nightrun.skill.log_cqb_gun_bonus
+  nightrun.modcfg.section

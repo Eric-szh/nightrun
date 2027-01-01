@@ -43,7 +43,7 @@ namespace NightRun.Rules
             new PonderNumber("cells", "手上这把枪一发占几格后坐力格", "Recoil cells one shot of this gun fills", p => Gun(p) != null && KickCells.Has(Gun(p).Weapon) ? KickCells.PerShot(p.After.Cfg, Gun(p).Weapon) : (double?)null),
             new PonderNumber("bandshots", "band 那一步：这一轮几发", "band step: rounds in this pass", p => p.Step.Cell != null && p.Step.Cell2 != null ? p.Before.PreviewBand(PonderMoves.GunHand, p.Step.Cell.Value, p.Step.Cell2.Value).Total : (double?)null),
             new PonderNumber("pellets", "这把枪一枪几颗铅弹", "Pellets this gun fires per shot", p => Gun(p) != null && Gun(p).Weapon.Pellets > 0 ? Gun(p).Weapon.Pellets : (double?)null),
-            new PonderNumber("range", "这把枪的射程", "This gun's range", p => Gun(p) != null ? Gun(p).Weapon.RangeMax : (double?)null),
+            new PonderNumber("range", "这把枪的射程", "This gun's range", p => Gun(p) != null ? p.After.RangeMaxFor(p.After.Hero, Gun(p).Weapon) : (double?)null),
             Class("short", "这类枪射程短几格", "How many tiles shorter this class's range is", d => -d.RangeDelta),
             Class("overflow", "这类枪命中超过 100% 时每点加百分之几伤害", "Damage percent per point of hit chance over 100 for this class", d => d.OverflowPct),
             Class("overpen", "这类枪几格以内过穿", "Within how many tiles this class over-penetrates", d => d.OverPenSixths.Length),

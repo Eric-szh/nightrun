@@ -193,7 +193,8 @@ namespace NightRun
                 if (h == null || !h.Lights) continue;
                 return h.Weapon != null && h.Weapon.IsGun ? Loc.T("nightrun.status.light_src_gun") : Loc.T("nightrun.status.light_src_hand");
             }
-            return Loc.T("nightrun.status.light_src_slot");
+            UtilityDef theirs = Array.Find(UtilityDefs.All, d => d.Fx.Dazzle && p.Passives.Holds(d));
+            return theirs == null ? Loc.T("nightrun.status.light_src_slot") : Loc.T("nightrun.status.light_src_item", RunSession.ItemNameById(theirs.ItemId));
         }
 
         private static string AimedFix { get { return Loc.T("nightrun.status.aimed_fix"); } }
@@ -341,6 +342,9 @@ namespace NightRun
 
             if (DazzledState.Now(u)) o.Add(Penalty, "dazzled", Loc.T("nightrun.skill.status_dazzled"), 1, Loc.T("nightrun.skill.status_dazzled_tip", -StatLines.One("dazzle.off", Stat.Hit, new StatAsk(b, Ways.Gun, u, null))), Loc.T("nightrun.skill.status_dazzled_fix"), "nr_icon_dazzle");
 
+            int afraid = FearState.LeftOn(u);
+            if (afraid > 0) o.Add(Penalty, "fear", Loc.T("nightrun.status.fear"), 2, Loc.T("nightrun.status.fear_tip", b.FearPenalty(u)), Loc.TN("nightrun.status.turns_left", afraid, afraid), "nr_icon_fear");
+
 
             if (SuppressedState.LayersOn(u) > 0)
             {
@@ -363,7 +367,7 @@ namespace NightRun
             EliteAffixDef affix = Battle.AffixOf(u);
             if (affix != null)
                 o.Add(Good, "elite", Loc.T("nightrun.elite.status", ModText.Of(affix.Source, affix.NameKey)), 0,
-                    ModText.Of(affix.Source, new AllyText(affix.DescKey, affix.NumsNow(c))) + (affix.Source == ModApi.Id ? "" : "\n" + Loc.T("nightrun.tip.panel_source", ModText.SourceName(affix.Source))), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
+                    ModText.Of(affix.Source, new AllyText(affix.DescKey, affix.NumsNow(c))) + (affix.Source == ModApi.Id ? "" : "\n" + ModText.FromLine(affix.Source)), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
             if (b.IsShielded(u)) o.Add(Good, "card_guard", Loc.T("nightrun.card.status_guard"), 0, Loc.T("nightrun.card.status_guard_tip", c.CardGuardCut), Loc.T("nightrun.card.status_guard_fix"), "nr_icon_guard");
             if (b.IsNumb(u))
             {

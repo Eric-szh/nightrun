@@ -323,7 +323,7 @@ namespace NightRun.Rules
                 if (u.Def == EnemyDefs.ScavRaider || u.Waylays || Enemies.IsCarrier(u.Kind)) u.Facing = DirUtil.Toward(u.Pos, Entry, u.Facing);
 
             Dark = setup.Dark;
-            Barter = setup.Barter;
+            Barter = setup.Barter && !setup.Ambush;
             ReturnersLeft = setup.GrudgeHere ? 0 : Math.Max(0, setup.Returners);
             SwapWeapons(setup.TonightToGun, setup.TonightToPipe);
             ArmScavengers(setup.TonightToGun - TonightGunsAdded);
@@ -341,7 +341,7 @@ namespace NightRun.Rules
 
             SetLocals(setup);
             int layoutUnits = _nextId - 1;
-            if (setup.GrudgeHere) PlaceGrudge(setup.SiteId);
+            if (setup.GrudgeHere) PlaceGrudge(setup.SiteId, setup.GrudgeAllies);
             else
             {
                 GruntsPlaced = PlaceGrunts(setup);
@@ -422,6 +422,10 @@ namespace NightRun.Rules
             PerkShed = setup.PerkShed;
 
 
+
+            if (setup.Ambush) foreach (Unit u in Units) if (!u.IsAlly && u.Identity == Identity.Bystander) u.Identity = Identity.Target;
+
+            if (setup.Ambush) foreach (Unit u in Units) if (Packs.Guarding(u)) u.Mood = Mood.Hostile;
             if (SiteAlerted || setup.Wary || setup.OnGuard || setup.Ambush) ApplySiteAlert(SiteAlerted ? 0 : setup.Lookout ? 2 : setup.Wary ? 1 : setup.OnGuard ? 5 : 3, setup.Lookout);
             else if (MercPostSwipe) ApplySiteAlert(4, false);
             TurnFromDoor();
@@ -798,20 +802,41 @@ namespace NightRun.Rules
 
         public bool CanShoot(Unit shooter, Pos stand, Pos at, Unit ignore = null)
         {
-            Pos o = ShotOrigin(shooter, stand, at, ignore);
-            if (!CanSee(o, at)) return false;
-            WeaponSpec w = shooter.Gun != null ? shooter.Gun.Weapon : null;
-            if (w != null && w.Grenade) return true;
-            return !BodyCover(shooter, w, stand, o, at, UnitAt(at) ?? TargetFor(shooter), 0).Shut;
+            return CanShoot(shooter, shooter.Gun != null ? shooter.Gun.Weapon : null, stand, at, ignore);
         }
 
 
-        internal static double MuzzleAt(int stand, int origin) { return 0.5 * (stand + origin); }
+        internal bool CanShoot(Unit shooter, WeaponSpec w, Pos stand, Pos at, Unit ignore = null)
+        {
+            return CanShootFrom(shooter, w, stand, ShotOrigin(shooter, stand, at, ignore), at);
+        }
+
+
+        internal bool CanShootFrom(Unit shooter, WeaponSpec w, Pos stand, Pos origin, Pos at)
+        {
+            if (!CanSee(origin, at)) return false;
+            if (w != null && w.FiresGrenade) return true;
+
+            if (w != null && w.Shotgun && shooter.Intent.Card != CardKind.ShotgunSlug && Grid.RangeCells(origin, at) > w.RangeMax) return false;
+            return !BodyCover(shooter, w, stand, origin, at, UnitAt(at) ?? TargetFor(shooter), 0).Shut;
+        }
+
+
+        public static double MuzzleAt(int stand, int origin) { return stand + (origin - stand) * PeekReach; }
+
+
+        public const double PeekReach = 0.5;
 
 
         private CoverShot BodyCover(Unit shooter, WeaponSpec w, Pos stand, Pos origin, Pos at, Unit target, double p0, BodyPart part = BodyPart.None)
         {
-            return CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, MuzzleAt(stand.X, origin.X), MuzzleAt(stand.Y, origin.Y), at, SizeOf(target), p0, IgnoresBoxes(shooter, w, stand, at), part);
+            return CoverFrom(stand, origin, at, target, p0, IgnoresBoxes(shooter, w, stand, at), part);
+        }
+
+
+        private CoverShot CoverFrom(Pos stand, Pos origin, Pos at, Unit target, double p0, bool ignoreBoxes, BodyPart part = BodyPart.None)
+        {
+            return CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, MuzzleAt(stand.X, origin.X), MuzzleAt(stand.Y, origin.Y), at, SizeOf(target), p0, ignoreBoxes, part);
         }
 
 
@@ -1087,7 +1112,7 @@ namespace NightRun.Rules
 
                 v.Shotgun = true;
                 v.FanCells = ShotgunCells(by.Pos, origin, target.Pos, w);
-                v.Fan = YourPelletFan(by, w, aimed, held.Rounds, origin, target.Pos, target, v.FanCells, v.Shots, out fanSneak);
+                v.Fan = YourPelletFan(by, w, aimed, held.Rounds, origin, target.Pos, target, v.FanCells, v.Shots, out fanSneak, out v.FanLost);
                 v.AimOverflow = v.AimOverflowBonus = 0;
                 v.Strays = new List<StrayOdds>();
             }
@@ -1717,8 +1742,7 @@ namespace NightRun.Rules
             Pos stand = actor.Pos, origin = ShotOrigin(actor, stand, target.Pos);
             o.RangeCut = Math.Max(0, Grid.RangeCells(stand, target.Pos) - Cfg.HandShotRange) * Cfg.HandShotFalloff;
             double open = Math.Max(0, Math.Min(100, o.Base - o.RangeCut));
-            double bx = MuzzleAt(stand.X, origin.X), by = MuzzleAt(stand.Y, origin.Y);
-            CoverShot geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, target.Pos, SizeOf(target), open, false);
+            CoverShot geo = CoverFrom(stand, origin, target.Pos, target, open, false);
             o.CoverCut = geo.Any ? Math.Max(0, (int)Math.Round((open - geo.Hit) / 2)) : 0;
             o.Rows = new List<StatRow>();
             o.Other = SwingHit(0, new StatAsk(this, Ways.HandShot, actor, target) { Stand = stand, At = target.Pos, Caffeine = h.Caffeine }, o.Rows);
@@ -2173,6 +2197,7 @@ namespace NightRun.Rules
                     {
                         c = c + v;
                         if (!Grid.Walkable(c) || ClosedDoorAt(c) || AlarmBlocks(c)) break;
+                        if (!BlockerAt(c) && FearState.Shies(this, u, c - v, c)) break;
                         cells.Add(c);
                     }
                     break;
@@ -2209,7 +2234,7 @@ namespace NightRun.Rules
                 Pos c = u.Pos + v;
                 if (!Grid.Walkable(c) || ClosedDoorAt(c) || AlarmBlocks(c)) break;
                 hit = BlockerAt(c) ? UnitAt(c) : null;
-                if (hit != null) break;
+                if (hit != null || FearState.Shies(this, u, u.Pos, c)) break;
                 Pos prev = u.Pos;
                 u.Pos = c;
                 steps++;

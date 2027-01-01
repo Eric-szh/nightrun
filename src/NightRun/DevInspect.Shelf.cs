@@ -1695,7 +1695,7 @@ namespace NightRun
             var corners = new Vector3[4];
             rt.GetWorldCorners(corners);
             Canvas c = rt.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 p = (RectTransformUtility.WorldToScreenPoint(cam, corners[0]) + RectTransformUtility.WorldToScreenPoint(cam, corners[2])) / 2f;
             sb.Append("；图中心 ").Append(Mathf.RoundToInt(p.x)).Append(',').Append(Mathf.RoundToInt(Screen.height - p.y));
             if (EventSystem.current == null) return sb.Append("；没有 EventSystem").ToString();

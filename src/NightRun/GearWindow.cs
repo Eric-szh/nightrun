@@ -1140,10 +1140,17 @@ namespace NightRun
 
                 if (option < 0) option = RunSession.RegisterForHand(item);
                 if (option < 0) return false;
-                if (lightPick && !Rules.Challenge.LightLetsPick(AllyGear.Weapons(), _carried.Options[option].Held != null && _carried.Options[option].Held.Weapon != null))
+                if (lightPick)
                 {
-                    LockHint(Rules.Loc.T("nightrun.gear.light_locked_in", item.name, HandLabel(index)));
-                    return false;
+                    List<GameItem> allies = AllyGear.Weapons();
+                    bool isWeapon = _carried.Options[option].Held != null && _carried.Options[option].Held.Weapon != null;
+                    if (!Rules.Challenge.LightLetsPick(allies.Count, isWeapon))
+                    {
+
+                        LockHint(allies.Count > 0 && isWeapon ? Rules.Loc.T("nightrun.gear.light_locked_ally", item.name, HandLabel(index), AllyGear.Names(allies))
+                            : Rules.Loc.T("nightrun.gear.light_locked_in", item.name, HandLabel(index)));
+                        return false;
+                    }
                 }
 
 
@@ -1211,7 +1218,7 @@ namespace NightRun
                 UnityEngine.RectTransform rt = p != null ? p.rectTransform : null;
                 if (rt == null) continue;
                 UnityEngine.Canvas c = rt.GetComponentInParent<UnityEngine.Canvas>();
-                UnityEngine.Camera cam = c != null && c.rootCanvas.renderMode != UnityEngine.RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+                UnityEngine.Camera cam = WindowArea.CamOf(c);
                 UnityEngine.Vector2 at;
                 if (UnityEngine.RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, cam, out at)
                     && at.x >= 0f && at.x <= p.widthPixels && at.y <= 0f && at.y >= -p.heightPixels) return h;

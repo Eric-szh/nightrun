@@ -150,10 +150,10 @@ namespace NightRun
         {
             design = Vector2.zero;
             Canvas fc = from.GetComponentInParent<Canvas>();
-            Camera fcam = fc != null && fc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? fc.rootCanvas.worldCamera : null;
+            Camera fcam = WindowArea.CamOf(fc);
             Vector2 sp = RectTransformUtility.WorldToScreenPoint(fcam, from.TransformPoint(local));
             Canvas dc = _design.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
+            Camera dcam = WindowArea.CamOf(dc);
             Vector2 lp;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_design, sp, dcam, out lp)) return false;
             design = new Vector2(lp.x + 960f, 540f - lp.y);
@@ -169,7 +169,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas sc = rt.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             screen = RectTransformUtility.WorldToScreenPoint(cam, (c[0] + c[2]) / 2f);
             return true;
         }

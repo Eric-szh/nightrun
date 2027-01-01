@@ -22,6 +22,15 @@ namespace NightRun
         public bool In(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H; }
 
 
+        public void Lay(Pix src, int ox, int oy)
+        {
+            if (src == null) return;
+            for (int y = 0; y < src.H; y++)
+                for (int x = 0; x < src.W; x++)
+                    if (In(ox + x, oy + y)) Set(ox + x, oy + y, Over(Get(ox + x, oy + y), src.Get(x, y)));
+        }
+
+
         public Pix Flipped()
         {
             var o = new Pix(W, H);
@@ -196,8 +205,6 @@ namespace NightRun
         public float Angle;
 
         public string Key;
-
-        public bool Keyed;
         private Sprite _sprite;
         public Sprite Sprite { get { if (_sprite == null && Pix != null) _sprite = Pix.ToSprite(false); return _sprite; } }
     }
@@ -361,14 +368,12 @@ namespace NightRun
     {
         public Sprite Sprite;
         public float WidthCells = 1f;
-        public bool Made;
 
         public string HeldDesc = "手里 0 件";
 
         public readonly List<HeldArt> Dropped = new List<HeldArt>();
         public readonly List<LookOverlay> Overlays = new List<LookOverlay>();
     }
-
 
 
 
@@ -552,7 +557,7 @@ namespace NightRun
                     if (h == null) { k.Miss("look.json 的 held." + cls); continue; }
                     Vector2Int g = V(h.ContainsKey("grip") ? h["grip"] : null, k, "held." + cls + ".grip");
                     Pix p = ReadPng(k, HeldFile(cls));
-                    if (p != null) k.Held[cls] = new HeldArt { Pix = p, GripX = g.x, GripY = g.y, Angle = RecJson.GetFloat(h, "angle", 0f), Key = "cls:" + cls, Keyed = true };
+                    if (p != null) k.Held[cls] = new HeldArt { Pix = p, GripX = g.x, GripY = g.y, Angle = RecJson.GetFloat(h, "angle", 0f), Key = "cls:" + cls };
                 }
             }
             ReadRamps(k, "ramps.json", k.Board);
@@ -628,9 +633,9 @@ namespace NightRun
             switch (w.Class)
             {
                 case WeaponClass.Unarmed: return null;
-                case WeaponClass.Blunt: return "blunt";
-                case WeaponClass.Blade: return "knife";
-                case WeaponClass.HeavyBlade: return "cleaver";
+                case WeaponClass.Blunt:
+                case WeaponClass.Blade:
+                case WeaponClass.HeavyBlade: return MeleeClassName(w.Class);
                 case WeaponClass.Gun:
                     if (w.Shotgun) return "shotgun";
                     if (w.Smg && w.TwoHanded) return "smg";
@@ -639,7 +644,12 @@ namespace NightRun
             }
         }
 
+
+        public static string MeleeClassName(WeaponClass c) { return c == WeaponClass.Blade ? "knife" : c == WeaponClass.HeavyBlade ? "cleaver" : "blunt"; }
+
         public static bool TwoHandedClass(string cls) { return cls == "smg" || cls == "shotgun" || cls == "rifle"; }
+
+        public static bool GunClassName(string cls) { return cls == "pistol" || TwoHandedClass(cls); }
 
 
         public static void Grips(HeldItem[] hands, out string back, out string front, out int backHand, out int frontHand, out bool two)
@@ -726,7 +736,7 @@ namespace NightRun
                         if (p == null) why = "缩出来不透明的太少（" + src.W + "×" + src.H + "）";
                         else
                         {
-                            art = new HeldArt { Pix = p, GripX = gx, GripY = gy, Angle = 0f, Key = "item:" + key, Keyed = false };
+                            art = new HeldArt { Pix = p, GripX = gx, GripY = gy, Angle = 0f, Key = "item:" + key };
                             ProbeLog.Line("[外观] " + item.identifier + " 的图缩成 " + p.W + "×" + p.H + "（" + st + "，长边 " + target + "，原图 " + src.W + "×" + src.H
                                 + (s.texture != null && s.texture.isReadable ? "，可读" : "，拷贴图") + "），握点 " + gx + "," + gy
                                 + (fitted ? "，叠了配件 " + mods.Key : ""));
@@ -942,7 +952,7 @@ namespace NightRun
                 return down ? p.RotateDown().CropOpaque() : p;
             });
             if (sp == null) return null;
-            var t = new LookToken { Sprite = sp, WidthCells = _baseW[key] / (float)UpW, Made = false };
+            var t = new LookToken { Sprite = sp, WidthCells = _baseW[key] / (float)UpW };
             LookKit k = Kit;
             if (down) { DropArts(t, k, back, front, two, backItem, frontItem); return t; }
             if (s.Hands.Count == 0) return t;
@@ -950,8 +960,8 @@ namespace NightRun
             var things = new List<HeldArt>();
             var drawn = new List<HeldArt>();
             var guns = new List<bool>();
-            if (front != null) { things.Add(ArtFor(k, front, frontItem, two)); guns.Add(front == "pistol" || TwoHandedClass(front)); }
-            if (back != null && !two) { things.Add(ArtFor(k, back, backItem, false)); guns.Add(back == "pistol" || TwoHandedClass(back)); }
+            if (front != null) { things.Add(ArtFor(k, front, frontItem, two)); guns.Add(GunClassName(front)); }
+            if (back != null && !two) { things.Add(ArtFor(k, back, backItem, false)); guns.Add(GunClassName(back)); }
             for (int i = 0; i < things.Count && i < s.Hands.Count; i++)
             {
                 Vector2 at = s.Hands[i];

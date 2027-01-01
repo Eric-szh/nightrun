@@ -18,7 +18,7 @@ namespace NightRun
             LookToken t = null;
             ProbeLog.Try("拼主角棋子", () => t = TokenOf(b, u, item, down));
             if (t == null || t.Sprite == null) return null;
-            LookWindow.DrawToken(layer, t, px, py, cell, flip, BodyTint(t.Made, light));
+            LookWindow.DrawToken(layer, t, px, py, cell, flip, light);
             return t;
         }
 
@@ -39,7 +39,7 @@ namespace NightRun
             if (t == null) { DevPlayerLook = "nr_player"; return false; }
             if (down) DrawDropped(layer, t, u.Pos);
             else GunKick.Watch(layer);
-            DevPlayerLook = (t.Made ? "拼的" : "上传的") + (down ? "（倒地）" : "") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count + "，" + t.HeldDesc;
+            DevPlayerLook = "上传的" + (down ? "（倒地）" : "") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count + "，" + t.HeldDesc;
             return true;
         }
 

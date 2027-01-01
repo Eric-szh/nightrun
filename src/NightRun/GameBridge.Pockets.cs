@@ -13,6 +13,7 @@ namespace NightRun
             {
                 No = item.uniqueId, Id = item.identifier, Where = look.Find(item), Grid = look.Grid(item), Count = Math.Max(1, item.unitCount), Thing = item,
                 Holds = SelfAndKids(item, "作者的函数查身上的东西").Count > 1,
+                UnitsFor = word => Counter.UnitsFor(item, word),
             };
             ItemKind kind;
             int key, units, left, max;

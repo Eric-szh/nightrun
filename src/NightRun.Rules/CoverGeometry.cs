@@ -93,8 +93,18 @@ namespace NightRun.Rules
 
 
 
-        public static double BoxEntry(RulesConfig c, Pos box, double ox, double oy, double dx, double dy)
+
+        internal static double BoxShade(RulesConfig c, double back, double far)
         {
+            return Math.Max(0, c.MuzzleHeight - (c.MuzzleHeight - c.BoxHeight) * far / back);
+        }
+
+
+
+
+        public static double BoxEntry(RulesConfig c, Pos box, double ox, double oy, double dx, double dy, out double back)
+        {
+            back = double.PositiveInfinity;
             double h = c.BoxSize / 2.0, tin = double.NegativeInfinity, tout = double.PositiveInfinity;
             double[] o = { ox, oy }, d = { dx, dy }, ctr = { box.X, box.Y };
             for (int k = 0; k < 2; k++)
@@ -105,6 +115,7 @@ namespace NightRun.Rules
                 tin = Math.Max(tin, a); tout = Math.Min(tout, b);
             }
             if (tout - tin <= 1e-9 || tout <= 1e-9) return double.PositiveInfinity;
+            back = tout;
             return Math.Max(0, tin);
         }
 
@@ -267,9 +278,9 @@ namespace NightRun.Rules
             double ux = vx / D, uy = vy / D;
             foreach (Solid s in solids)
             {
-                double lo, hi;
-                if (!Project(s, ox, oy, ux, uy, D, out lo, out hi)) continue;
-                o.Occ.Add(new Solid { X0 = lo, X1 = hi, Top = s.Top, Cell = s.Cell });
+                double lo, hi, back;
+                if (!Project(s, ox, oy, ux, uy, D, out lo, out hi, out back)) continue;
+                o.Occ.Add(new Solid { X0 = lo, X1 = hi, Top = double.IsInfinity(s.Top) ? s.Top : BoxShade(c, back, D), Cell = s.Cell });
             }
             return o;
         }
@@ -409,7 +420,7 @@ namespace NightRun.Rules
 
 
 
-        private static bool Project(Solid s, double ox, double oy, double ux, double uy, double D, out double lo, out double hi)
+        private static bool Project(Solid s, double ox, double oy, double ux, double uy, double D, out double lo, out double hi, out double back)
         {
             lo = double.PositiveInfinity; hi = double.NegativeInfinity;
             var poly = new List<double[]>
@@ -424,7 +435,17 @@ namespace NightRun.Rules
                 double u = D * q[1] / q[0];
                 lo = Math.Min(lo, u); hi = Math.Max(hi, u);
             }
-            return poly.Count > 0 && hi > lo;
+            back = 0;
+            if (poly.Count == 0 || hi <= lo) return false;
+            double k = Math.Max(lo, Math.Min(hi, 0)) / D;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                double[] a = poly[i], b = poly[(i + 1) % poly.Count];
+                double p = a[1] - k * a[0], q = b[1] - k * b[0];
+                if (Math.Abs(p) < 1e-9) back = Math.Max(back, a[0]);
+                else if (p * q < 0) back = Math.Max(back, a[0] + (b[0] - a[0]) * p / (p - q));
+            }
+            return true;
         }
 
 

@@ -14,6 +14,7 @@ namespace NightRun
         Body,
         Box,
         Wall,
+        Lamp,
         Door,
         Board,
     }

@@ -159,7 +159,7 @@ namespace NightRun.Rules
 
         public static readonly EnemyDef Scavenger = new EnemyDef("scavenger")
         {
-            Family = EnemyFamily.Scav, MeleeDeck = DeckKind.Scav, GunDeck = DeckKind.ScavGun,
+            Family = EnemyFamily.Scav, NoSecurityRep = true, MeleeDeck = DeckKind.Scav, GunDeck = DeckKind.ScavGun,
             Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit, Body = Look("scav"),
             AttackClass = WeaponClass.Blunt,
             Identity = Identity.Bystander, FactionId = Factions.Lower, Attitude = Attitude.Territorial, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance

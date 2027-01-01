@@ -53,7 +53,7 @@ namespace NightRun
             {
                 plan.NoCell = MeleeNoCell(MeleeHand(), t);
 
-                if (!plan.NoCell) plan.Action = NearestCharge(MeleeHand(), t, out plan.Ok);
+                if (!plan.NoCell) plan.Action = NearestLanding(t, ChargeTo(MeleeHand(), t), out plan.Ok);
             }
             return plan;
         }

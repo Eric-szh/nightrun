@@ -215,11 +215,9 @@ namespace NightRun
                 float barW = AlertBarW(max), x = centre - barW / 2f;
                 Ui.Text(layer, x - AlertLabelW - 6f, y - 2f, AlertLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.alert_label")).enableWordWrapping = false;
                 DrawAlertCells(layer, x, y, solid, total, 0, -1, 1, 0);
-                bool red = b.AlertTier >= 2;
-                string clock = AlertClockText(b.AlertGraceLeft);
-                TextMeshProUGUI t = Ui.Text(layer, x + barW + 10f, y - 2f, AlertClockMaxW, 28f, 15f, TextAlignmentOptions.Left, red ? Ui.Bad : Ui.Dim, clock);
-                t.enableWordWrapping = false;
-                return new Rect(x - AlertLabelW - 6f, y - 2f, AlertLabelW + 16f + barW + Mathf.Ceil(t.GetPreferredValues(clock, 999f, 28f).x), 28f);
+                string clock;
+                float clockW = DrawAlertClock(layer, x + barW + 10f, y - 2f, out clock);
+                return new Rect(x - AlertLabelW - 6f, y - 2f, AlertLabelW + 16f + barW + clockW, 28f);
             }
         }
 

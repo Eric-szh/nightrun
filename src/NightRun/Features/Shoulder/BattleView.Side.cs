@@ -23,20 +23,20 @@ namespace NightRun
         private static StrikeAsk _runAsk;
         private static int _runFor = -1;
         private static float _runSince;
+        private static MovePick _runPick;
 
 
         private static void RunPicked()
         {
-            int hand, was = _runFor;
-            Unit him = _playing ? null : ChargeTarget(out hand);
+            int was = _runFor;
+            Func<Pos, BattleAction> to;
+            Unit him = _playing ? null : LandingTarget(out to);
             _runFor = him != null ? him.Id : -1;
+            if (him != null) _runPick = PickMove(RunAsk(him.Id, _b.Player.Pos));
             if (him != null && _runFor != was) _runSince = Time.unscaledTime;
         }
 
         private static StrikeAsk RunAsk(int him, Pos lands) { return new StrikeAsk { Camera = StrikeCamera.Side, Me = _b.Player.Id, Him = him, Hand = -1, Eye = Foot(lands), Runs = true }; }
-
-
-        private static float SideFor(StrikeAsk ask, float yaw) { return (ask.Runs ? SideRunIn : SideIn) + TurnExtra(0f, yaw); }
 
 
         private static float ContactOf(BattleEvent e, int hand)
@@ -44,7 +44,9 @@ namespace NightRun
             FigureActor a = Shocking(e.UnitId) ? null : ActorOf(e.UnitId);
             if (a == null) return StabContact;
             hand = a.Look.Striker(hand);
-            return a.Look.Quick(hand, e.Light) ? LightContact : a.Look.Slams(hand) ? SlamContact : StabContact;
+            bool quick;
+            a.Look.Strike(Misses(e), hand, e.Light, false, out quick);
+            return quick ? LightContact : a.Look.Slams(hand) ? SlamContact : StabContact;
         }
 
 
@@ -61,24 +63,27 @@ namespace NightRun
 
         private static void RunBegin()
         {
-            int hit, run = _lastDid == ActionType.Charge ? _order.ChargeAt(out hit) : hit = -1;
-            if (run < 0 || !ModSettings.ShoulderCam || FastNow || Time.unscaledTime - _runSince < DoubleWithin) return;
-            _runAsk = RunAsk(_queue[hit].TargetId, _queue[run].To);
+            int hit, run = _lastDid == ActionType.Charge || _lastDid == ActionType.Cqb ? _order.ChargeAt(out hit) : hit = -1;
+            if (hit < 0 || !ModSettings.ShoulderCam || FastNow) return;
+
+            if (_queue[hit].TargetId != _runFor || Time.unscaledTime - _runSince < DoubleWithin) return;
+            _runAsk = RunAsk(_queue[hit].TargetId, _queue[hit].From);
+            _runAsk.Runs = run >= 0;
             _runAt = run;
             _strikeEnd = _order.StrikeEnd(hit);
-            if (RunTime <= RunTurn) StrikeOpen(_runAsk);
+            if (run < 0 || RunTime <= RunTurn) StrikeOpen(_runAsk, _runPick);
         }
 
 
         private static float RunTime { get { return Pace.Walk(_b.Find(_runAsk.Me), Math.Max(1, _queue[_runAt].Amount)); } }
-        private static float RunTurn { get { return SideFor(_runAsk, StrikeView.YawOf(_runAsk)); } }
+        private static float RunTurn { get { return _runPick.Move.InFor(_runAsk, StrikeView.YawOf(_runAsk)); } }
 
 
         private static float RunBeat(int index, float walk)
         {
             if (index != _runAt) return walk;
             float wait = RunTime - RunTurn;
-            if (_strike == null) After(wait, () => StrikeOpen(_runAsk));
+            if (_strike == null) After(wait, () => StrikeOpen(_runAsk, _runPick));
             return ActorOf(_runAsk.Me) != null ? RunTime - RunSwing : RunTime;
         }
 
@@ -113,6 +118,7 @@ namespace NightRun
             if (_talk != null && _talk.Him == d.With && rooms.Zip(_talk.Rooms, (now, was) => was.yMax <= now.yMax && was.xMin >= now.xMin).All(fits => fits)) return;
             _talk = Framed(StrikeCamera.Side, -1, _b.Find(d.With.Value));
             _talk.Rooms = rooms;
+            Refresh(false);
         }
 
 
@@ -135,7 +141,8 @@ namespace NightRun
             Unit t = PendingTarget();
             if (t == null) return null;
             AttackPlan plan = PlanAttack(t);
-            if (!plan.Ok) return null;
+
+            if (!plan.Ok && !(plan.Way == AttackWay.Zap && _strike != null && _strike.Shouldering)) return null;
             int hand = plan.Action.Hand;
             switch (plan.Way)
             {
@@ -153,7 +160,7 @@ namespace NightRun
         {
             switch (mode)
             {
-                case SkillPickLight: case SkillPickKnock: case SkillPickPower: case SkillPickCqb: return StrikeCamera.Side;
+                case SkillPickLight: case SkillPickKnock: case SkillPickPower: return StrikeCamera.Side;
                 case SkillPickVolley: return StrikeCamera.High;
             }
             return StrikeCamera.None;
@@ -195,7 +202,7 @@ namespace NightRun
         private static StrikeAsk Framed(StrikeCamera camera, int hand, Unit him, params List<AimRing>[] aimed)
         {
             if (camera == StrikeCamera.None) return null;
-            var ask = new StrikeAsk { Camera = camera, Me = _b.Player.Id, Him = him.Id, Hand = hand, Eye = Foot(_b.Player.Pos) };
+            var ask = new StrikeAsk { Camera = camera, Me = _b.Player.Id, Him = him.Id, Hand = hand, Eye = Foot(_b.Player.Pos), Aimed = aimed };
             if (ask.Side) return ask;
             foreach (List<AimRing> rings in aimed)
             {
@@ -209,6 +216,16 @@ namespace NightRun
             }
             if (ask.Shoulder && ask.Rings.Count > 0) ask.Eye = FootAt(ask.Rings[0].FromX, ask.Rings[0].FromY);
             return ask;
+        }
+
+
+        private static StrikeAsk FromAbove(StrikeAsk ask)
+        {
+            StrikeAsk up = Framed(StrikeCamera.High, ask.Hand, _b.Find(ask.Him), ask.Aimed);
+            up.Above = true;
+            up.ByAct = ask.ByAct;
+            up.ByHand.AddRange(ask.ByHand);
+            return up;
         }
 
 
@@ -239,7 +256,7 @@ namespace NightRun
             internal Vector2? Faces(int id)
             {
                 bool him = _ask.Rooms != null && id == _ask.Him;
-                return _ask.Side && !_ask.Runs && (him || id == _ask.Me) && _stage != Stage.Out ? Chest(PosOf(him ? _ask.Me : _ask.Him)) - Chest(PosOf(id)) : (Vector2?)null;
+                return (_ask.Side || _ask.Above) && !_ask.Runs && (him || id == _ask.Me) && _stage != Stage.Out ? Chest(PosOf(him ? _ask.Me : _ask.Him)) - Chest(PosOf(id)) : (Vector2?)null;
             }
 
 

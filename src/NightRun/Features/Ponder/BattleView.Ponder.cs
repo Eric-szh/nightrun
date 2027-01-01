@@ -42,11 +42,11 @@ namespace NightRun
 
         private static void PonderHero(RectTransform layer, Battle b, Unit u, float px, float py, float cell, bool left)
         {
-
-            GameItem[] held = System.Array.ConvertAll(u.Hands, h => h != null && h.Weapon != null ? DirectoryMaster.Item(h.Weapon.Id, false) : null);
-            if (HeroToken(layer, b, u, h => held[h], px, py, cell, left, u.Down, Color.white) == null)
-                SpriteIn(layer, "nr_player", px, py, cell, Color.white, left, 1f, null);
-            foreach (GameItem g in held) if (g != null) g.Destroy();
+            WithHeldItems(u.Hands, item =>
+            {
+                if (HeroToken(layer, b, u, item, px, py, cell, left, u.Down, Color.white) == null)
+                    SpriteIn(layer, "nr_player", px, py, cell, Color.white, left, 1f, null);
+            });
         }
 
 
@@ -95,9 +95,15 @@ namespace NightRun
         }
 
 
-        internal static void PonderBarButton(RectTransform layer, float size, float h, string icon, string labelKey, bool usable, bool down)
+        internal static void PonderBarButton(RectTransform layer, float size, float h, string button, bool usable, bool down)
         {
-            MakeBarButton(layer, 0f, 0f, size, h, icon, Loc.T(labelKey), null).Set(null, usable, down);
+            MakeBarButton(layer, 0f, 0f, size, h, IconOf(button), WordOf(button), null).Set(null, usable, down);
+        }
+
+
+        internal static bool PonderBarUsable(Battle b, string button)
+        {
+            using (new PonderScope(b, 1f, 0f, 0f)) return BarUsable(button);
         }
 
         internal const float PonderBarW = BarIconW, PonderBarH = HandRowH;
@@ -134,8 +140,17 @@ namespace NightRun
         internal const float PonderVolume = 0.5f;
 
         internal static void PonderShot(WeaponSpec w) { GunSound(w, PonderVolume); }
-        internal static void PonderHit(bool armor) { HitSound(armor, null, PonderVolume); }
-        internal static void PonderFall() { PlayVanilla("倒地", FallSound, PonderVolume); }
+        internal static void PonderHit(Battle b, Unit who, bool armor)
+        {
+            using var shown = PlayScreen.Show(b);
+            HitSound(armor, who, PonderVolume);
+        }
+
+        internal static void PonderFall(Battle b, Unit who)
+        {
+            using var shown = PlayScreen.Show(b);
+            PlayVanilla("倒地", FallSoundOf(who), PonderVolume);
+        }
         internal static void PonderReload(WeaponSpec w) { ReloadSound(w, PonderVolume); }
     }
 }

@@ -568,7 +568,7 @@ namespace NightRun.Rules
         {
             if (!w.Shotgun) return shots * w.Damage;
             AttackRule r = AttackRules.ForGun(w, GunUse.Plain);
-            int blasts = r.Shape == AttackShape.Barrels || r.Ammo == AmmoUse.PerBlast ? shots : 1;
+            int blasts = AttackResolver.BlastsOf(r, shots);
             return blasts * BlastPanel(by, w);
         }
 

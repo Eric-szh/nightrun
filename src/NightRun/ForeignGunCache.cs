@@ -15,23 +15,25 @@ namespace NightRun
     internal sealed class ForeignGunCache
     {
         public const string FileName = "foreign_gun_cache.txt";
-        private const string Head = "nightrun-guns\t4";
+        private const string Head = "nightrun-guns\t5";
         private const string Tail = "end";
 
         public sealed class Gun
         {
             public string Id, Name;
             public int Caliber, Size, Attachments, Suppressed, Flags, Repairability;
+            public GunPart Parts;
+            public GunSpecial Special;
             public int[] Stats = new int[6];
             public GunTraits Traits = new GunTraits();
 
-            private const int Light = 1, Dot = 2, Gel = 4, Owl = 8, Laser = 16, Toy = 32, Under = 64, PartShift = 8, SpecialShift = 24;
+            private const int Light = 1, Dot = 2, Gel = 4, Owl = 8, Laser = 16, Toy = 32, Under = 64;
 
 
             public static int FlagsOf(WeaponSpec w)
             {
                 return (w.TacticalLight ? Light : 0) | (w.RedDot ? Dot : 0) | (w.GripGel ? Gel : 0) | (w.NightOwl ? Owl : 0)
-                    | (w.LaserOnGun ? Laser : 0) | (w.LaserPointer ? Toy : 0) | (w.UnderGL ? Under : 0) | ((int)w.Parts << PartShift) | ((int)w.Special << SpecialShift);
+                    | (w.LaserOnGun ? Laser : 0) | (w.LaserPointer ? Toy : 0) | (w.UnderGL ? Under : 0);
             }
 
 
@@ -51,8 +53,8 @@ namespace NightRun
                 w.LaserOnGun = (Flags & Laser) != 0;
                 w.LaserPointer = (Flags & Toy) != 0;
                 w.UnderGL = (Flags & Under) != 0;
-                w.Parts = (GunPart)((Flags >> PartShift) & 0xFFFF);
-                w.Special |= (GunSpecial)(Flags >> SpecialShift);
+                w.Parts = Parts;
+                w.Special |= Special;
                 w.Repairability = Repairability;
                 return w;
             }
@@ -126,7 +128,7 @@ namespace NightRun
                 Row(sb, "G", g.Id, g.Name, N(g.Caliber), N(g.Size), N(g.Attachments), N(g.Suppressed), N(g.Flags), N(g.Repairability),
                     N(g.Stats[0]), N(g.Stats[1]), N(g.Stats[2]), N(g.Stats[3]), N(g.Stats[4]), N(g.Stats[5]),
                     t.ClassMark, t.LongMark ? "1" : "0", N(t.BareLength), N(t.CaliberAs), Four(t.Declared),
-                    m != null ? "1" : "0", m != null ? m.Id : "", m != null ? N(m.Tag) : "0", m != null ? N(m.FirepowerPct) : "0", m != null ? m.Text : "", t.RevolverMark ? "1" : "", N(t.BarrelMark));
+                    m != null ? "1" : "0", m != null ? m.Id : "", m != null ? N(m.Tag) : "0", m != null ? N(m.FirepowerPct) : "0", m != null ? m.Text : "", t.RevolverMark ? "1" : "", N(t.BarrelMark), N((int)g.Parts), N((int)g.Special));
             }
             sb.Append(Tail).Append('\n');
             return sb.ToString();
@@ -143,11 +145,12 @@ namespace NightRun
                 for (int k = 0; k < f.Length; k++) f[k] = Unescape(f[k]);
                 if (f[0] == "G")
                 {
-                    if (f.Length != 27 || f[1].Length == 0) return null;
+                    if (f.Length != 29 || f[1].Length == 0) return null;
                     var g = new Gun
                     {
                         Id = f[1], Name = f[2], Caliber = int.Parse(f[3]), Size = int.Parse(f[4]), Attachments = int.Parse(f[5]),
                         Suppressed = int.Parse(f[6]), Flags = int.Parse(f[7]), Repairability = int.Parse(f[8]),
+                        Parts = (GunPart)int.Parse(f[27]), Special = (GunSpecial)int.Parse(f[28]),
                     };
                     for (int k = 0; k < 6; k++) g.Stats[k] = int.Parse(f[9 + k]);
                     GunTraits t = g.Traits;
@@ -168,7 +171,6 @@ namespace NightRun
             }
             return c;
         }
-
 
         private static void Row(StringBuilder sb, params string[] cols)
         {

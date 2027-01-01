@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
@@ -8,7 +9,7 @@ namespace NightRun
 
 
 
-    internal abstract class UpgradeTree
+    internal abstract partial class UpgradeTree
     {
 
         internal sealed class Step
@@ -56,7 +57,7 @@ namespace NightRun
 
         public abstract bool Is(GameItem item);
 
-        protected abstract bool Mine(GameItem item);
+        protected virtual bool Mine(GameItem item) { return item.parentInventory != null && GeneralHelper.IsItemEffectivelyOwned(item); }
         protected abstract string Title(GameItem item);
         protected abstract List<UpgradeGraph.Node> Layout(GameItem item);
 
@@ -68,7 +69,14 @@ namespace NightRun
 
         protected abstract string ShopOnly { get; }
 
-        protected abstract string NoUse(GameItem item, GameItem material);
+        protected virtual string NoUse(GameItem item, GameItem material) { return Loc.T("nightrun.turret.no_node", DragRules.Name(item), DragRules.Name(material)); }
+
+        protected static string Either(List<string> names)
+        {
+            string all = null;
+            foreach (string name in names) all = all == null ? name : Loc.T("nightrun.turret.either", all, name);
+            return all;
+        }
 
         protected virtual bool NightView { get { return false; } }
 
@@ -85,12 +93,12 @@ namespace NightRun
 
         public void Open(GameItem item, GameItem dragged, bool toggle)
         {
-            if (CustomUIManager.Instance == null || !Is(item)) return;
+            if (CustomUIManager.Instance == null || !Is(item) || !Mine(item)) return;
             if (IsOpen && Item == item)
             {
                 if (toggle) { Close(); return; }
                 _dragged = dragged;
-                Refresh();
+                if (_page != null) Turn(null); else Refresh();
                 return;
             }
             Close();
@@ -160,6 +168,7 @@ namespace NightRun
                 if (!Mine(Item)) { Close(); return; }
                 if (RunSession.Active) return;
                 Look l = LookAt(Item)(n);
+                if (CanPut(n, l) && AskPick(n, Next(Item, n))) return;
                 if (CanPut(n, l) && Put(Item, Next(Item, n), _dragged)) Done(n);
                 else if (l.Again) Again(n);
                 Refresh();
@@ -168,11 +177,19 @@ namespace NightRun
         }
 
 
-        internal static bool Put(GameItem item, Step s, GameItem dragged)
+
+
+
+        internal static bool Put(GameItem item, Step s, GameItem dragged, Dictionary<string, List<GameItem>> chosen = null)
         {
             if (RunSession.Active) return false;
             var add = new int[s.Needs.Length];
-            for (int i = 0; i < add.Length; i++) add[i] = UpgradeStock.Take(s.Needs[i].Item, dragged, s.Needs[i].Count - s.Have[i]);
+            for (int i = 0; i < add.Length; i++)
+            {
+                List<GameItem> mine;
+                int want = s.Needs[i].Count - s.Have[i];
+                add[i] = chosen != null && chosen.TryGetValue(s.Needs[i].Item, out mine) ? UpgradeStock.Use(mine, s.Needs[i].Item, want) : UpgradeStock.Take(s.Needs[i].Item, dragged, want);
+            }
             int taken = UpgradeCost.Sum(add);
             if (taken == 0) return false;
             bool full;
@@ -315,14 +332,15 @@ namespace NightRun
         internal sealed class Rule : DragRule
         {
             public override string Tag { get { return "开升级图"; } }
-            public override bool IsDragged(GameItem d) { return UpgradeStock.IsMaterial(d.identifier); }
+            public override bool IsDragged(GameItem d) { return UpgradeStock.IsMaterial(d.identifier) || UpgradeStock.IsMaterial(GameBridge.MaterialId(d)); }
             public override bool IsTarget(GameItem t) { return UpgradeTrees.Of(t) != null; }
             public override bool Can(GameItem d, GameItem t)
             {
                 if (RunSession.Active) return false;
                 UpgradeTree tree = UpgradeTrees.Of(t);
                 Func<UpgradeGraph.Node, Look> look = tree.LookAt(t);
-                return tree.Layout(t).Exists(n => CanPut(n, look(n)) && tree.Next(t, n).Wants(m => m == d.identifier || Electronics.StandsFor(d.identifier, m)));
+                string id = GameBridge.MaterialId(d);
+                return tree.Layout(t).Exists(n => CanPut(n, look(n)) && tree.Next(t, n).Wants(m => UpgradeStock.Fits(d, id, m)));
             }
             public override bool Do(GameItem d, GameItem t) { UpgradeTrees.Of(t).Open(t, d, false); return true; }
             public override string Why(GameItem d, GameItem t) { return RunSession.Active ? "夜行途中" : "这种料现在没有能升的"; }
@@ -353,6 +371,9 @@ namespace NightRun
         }
 
 
+
+
+
         private static Dictionary<string, List<GameItem>> Spare(IEnumerable<string> ids)
         {
             var r = new Dictionary<string, List<GameItem>>();
@@ -362,13 +383,19 @@ namespace NightRun
             foreach (GameItem it in spare.Gather())
             {
                 List<GameItem> l;
-                if (!r.TryGetValue(it.identifier, out l) || held.Contains(it) || !spare.Is(it)) continue;
+                if (!r.TryGetValue(r.ContainsKey(it.identifier) ? it.identifier : GameBridge.MaterialId(it), out l) || held.Contains(it) || !spare.Is(it)) continue;
                 List<GameItem> inside = it.FindAllChildItems();
                 if (inside != null && inside.Count > 0) continue;
                 l.Add(it);
             }
+            foreach (string id in new List<string>(r.Keys)) r[id] = r[id].OrderBy(x => Special(x)).ThenBy(x => x.unitValue).ToList();
             return r;
         }
+
+
+        internal static bool Special(GameItem it) { return it.IsTag(ModuleEffectHelper.MODULE_EFFECT1_TAG) || it.IsTag(ModuleEffectHelper.MODULE_EFFECT2_TAG) || OreUse.IsHoned(it); }
+
+        internal static List<GameItem> All(string need) { return Spare(new[] { need })[need]; }
 
         internal static GameItem First(string id) { List<GameItem> l = Spare(new[] { id })[id]; return l.Count > 0 ? l[0] : null; }
 
@@ -378,7 +405,7 @@ namespace NightRun
             foreach (KeyValuePair<string, List<GameItem>> kv in Spare(ids))
             {
                 int n = 0;
-                foreach (GameItem it in kv.Value) n += Math.Max(1, it.unitCount);
+                foreach (GameItem it in kv.Value) n += GameBridge.UnitsAs(it, kv.Key);
                 r[kv.Key] = n;
             }
             return r;
@@ -391,23 +418,39 @@ namespace NightRun
 
         internal static bool Usable(GameItem dragged, string need)
         {
-            return dragged != null && dragged.parentInventory != null
-                && (dragged.identifier == need || Electronics.StandsFor(dragged.identifier, need)) && GeneralHelper.IsItemEffectivelyOwned(dragged);
+            if (dragged == null || dragged.parentInventory == null) return false;
+            string id = GameBridge.MaterialId(dragged);
+            return Fits(dragged, id, need) && GeneralHelper.IsItemEffectivelyOwned(dragged);
         }
 
 
         internal static int Take(string need, GameItem dragged, int want)
         {
             if (want <= 0) return 0;
-            var list = Spare(new[] { need })[need];
+            List<GameItem> list = All(need);
             if (Usable(dragged, need)) { list.Remove(dragged); list.Insert(0, dragged); }
+            return Use(list, need, want);
+        }
+
+
+        internal static bool Fits(GameItem dragged, string id, string need) { return dragged.identifier == need || id == need || Electronics.StandsFor(id, need); }
+
+
+        private static string As(GameItem it, string need) { return Electronics.StandsFor(GameBridge.MaterialId(it), need) ? it.identifier : need; }
+
+
+        internal static int Units(GameItem it, string need) { return GameBridge.UnitsAs(it, As(it, need)); }
+
+
+        internal static int Use(List<GameItem> list, string need, int want)
+        {
             int left = want;
             foreach (GameItem it in list)
             {
                 if (left <= 0) break;
-                int units = Math.Max(1, it.unitCount);
-                if (units > left) { it.SetUnitCount(units - left); left = 0; }
-                else { it.Destroy(); left -= units; }
+                int used = Math.Min(Units(it, need), left);
+                GameBridge.UseAs(it, As(it, need), used);
+                left -= used;
             }
             return want - left;
         }

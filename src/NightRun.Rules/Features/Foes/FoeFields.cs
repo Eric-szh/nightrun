@@ -208,6 +208,7 @@ namespace NightRun.Rules
             {
                 MapFoe like = MapFoes.Named(s);
                 if (like == null) { d.Drop(field, "没有叫 " + s + " 的敌人；能写的是 " + string.Join("、", MapFoes.Names())); return null; }
+                if (like.Def == null) { d.Drop(field, s + " 没有自己的一副意图卡，不能写在这里；要打手的卡，拿铅管的写 thief，拿切肉刀的写 thief_knife"); return null; }
                 if (gun == 1 && like.Def.Pest) { d.Drop(field, s + " 不拿枪"); return null; }
                 return new FoeDeck { Like = like.Def };
             }

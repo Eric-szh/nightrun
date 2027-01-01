@@ -58,30 +58,13 @@ namespace NightRun
             int n = Others().Count;
             Graph.BeginCard(b, 0, 2);
             b.AddLabel(n > 0 ? Loc.T("nightrun.arm.swap_current", MaterialOf(Item)) : Loc.T("nightrun.arm.swap_none"), "nra_swap_title");
-            HandImage(b, Item);
+            UpgradeGraph.ItemImage(b, Item, UpgradeGraph.CardW);
             b.AddButton(n > 0 ? Loc.T("nightrun.arm.swap_open", n) : Loc.T("nightrun.arm.swap"), () => ProbeLog.Try("义体左臂：换手页", () => Turn(BuildSwapPage)), "nra_swap");
             CustomUIElement button = b.Last;
             if (button != null)
             {
                 button.SetFlexible(1f, -1f);
                 button.SetInteractable(n > 0);
-            }
-            b.End();
-        }
-
-        private static void HandImage(CustomUIBuilder b, GameItem hand)
-        {
-            Sprite icon = Looks.ItemIcon(hand);
-            if (icon == null) return;
-            Vector2 size = icon.rect.size;
-            float k = Mathf.Min(1f, UpgradeGraph.IconH / size.y);
-            b.BeginRow(0f, TextAnchor.MiddleCenter);
-            UpgradeGraph.FixHeight(b.CurrentContainer.gameObject, size.y * k);
-            b.AddImage(icon, size.x * k, size.y * k);
-            if (b.Last != null)
-            {
-                b.Last.SetFixedWidth(size.x * k);
-                UpgradeGraph.FixHeight(b.Last.root, size.y * k);
             }
             b.End();
         }
@@ -110,7 +93,7 @@ namespace NightRun
             bool mine = hand == Item;
             b.BeginPanel(240f, -1f, TextAnchor.UpperCenter, 12f, 4f);
             b.AddLabel(Loc.T(mine ? "nightrun.arm.swap_equipped" : "nightrun.arm.swap_store", MaterialOf(hand)), "nra_hand_title" + index);
-            HandImage(b, hand);
+            UpgradeGraph.ItemImage(b, hand, UpgradeGraph.CardW);
             int i = 0;
             foreach (string line in HandLines(hand)) b.AddLabel(line, "nra_hand" + index + "_" + (i++));
             if (!mine)

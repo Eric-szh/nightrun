@@ -8,8 +8,8 @@ namespace NightRun.Rules
     {
         internal const string RoundStart = "round_start", TurnStart = "turn_start", TurnEnd = "turn_end", Acting = "acting", Acted = "acted", RoundEnd = "round_end",
             UnitEnd = "unit_end", Stepped = "stepped", BeforeDown = "before_down", Downed = "downed", CardPlayed = "card_played",
-            Fired = "fired", Reloaded = "reloaded", Hurt = "hurt", Cleared = "cleared", Dropped = "dropped";
-        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Cleared, Dropped };
+            Fired = "fired", Reloaded = "reloaded", Hurt = "hurt", Cleared = "cleared", Dropped = "dropped", Struck = "struck", Dodged = "dodged";
+        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Cleared, Dropped, Struck, Dodged };
 
         private static string[] NamesFor(string source) { return Array.FindAll(Names, x => Trials.Open(Trials.Moments, x, source)); }
 
@@ -23,8 +23,11 @@ namespace NightRun.Rules
         private int _walks;
 
         internal string Who { get; private set; }
-        private static readonly string[] WhoMoments = { TurnStart, UnitEnd, Stepped, BeforeDown, Downed, Hurt };
-        private static readonly string[] GunMoments = { Downed, Fired, Reloaded, Hurt };
+        private static readonly string[] WhoMoments = { TurnStart, UnitEnd, Stepped, BeforeDown, Downed, Hurt, Struck };
+
+        private static readonly string[] MidAttack = { Hurt, Struck };
+        internal bool Mid { get { return Array.IndexOf(MidAttack, Moment) >= 0; } }
+        private static readonly string[] GunMoments = { Downed, Fired, Reloaded, Hurt, Struck };
 
         private ModStep(string source, string name, string moment, Action<Dictionary<string, object>> act) { Source = source; Name = name; Moment = moment; Act = act; }
 
@@ -86,7 +89,7 @@ namespace NightRun.Rules
         {
             Battle b = c.B;
             if (b.IsOver || ReferenceEquals(c.ModStop, Moment) || b.Guns.IsOff(this)) return false;
-            if (c.U != null && c.U.Down && Moment != Downed && Moment != Hurt && Moment != Dropped) return false;
+            if (c.U != null && c.U.Down && Moment != Downed && Moment != Dropped && !Mid) return false;
             if (Who != null ? !AllyRules.Fits(Who, c.U) : AllyRules.IsFriend(c.U)) return false;
             if (_state.Name == null) return true;
             ModStateDef d = b.Guns.Mods.StateOf(Source, _state.Name);
@@ -196,7 +199,8 @@ namespace NightRun.Rules
         internal void Run()
         {
             Dictionary<string, object> ctx = _s.Facts(_c);
-            if (_s.Moment == ModStep.Hurt) FillLooks(ctx); else Fill(ctx);
+            if (_s.Mid) FillLooks(ctx); else Fill(ctx);
+            if (_s.Moment == ModStep.Struck) ctx["add_stamina"] = Does(AddStamina);
             ctx["stop"] = Does(Stop);
             if (_s.Moment == ModStep.BeforeDown) ctx["revive"] = Does(Revive);
             Exception thrown = Guard(() => _s.Act(ctx));
@@ -647,7 +651,7 @@ namespace NightRun.Rules
         }
 
 
-        private Dictionary<string, object> AddStamina(Dictionary<string, object> a)
+        protected Dictionary<string, object> AddStamina(Dictionary<string, object> a)
         {
             Unit t = Target(a);
             if (t == null || t.Down || t.Id != Battle.HeroId) return One("done", 0);

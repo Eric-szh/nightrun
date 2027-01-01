@@ -190,6 +190,24 @@ namespace NightRun
         private static readonly System.Reflection.FieldInfo TipOwner = HarmonyLib.AccessTools.Field(typeof(CustomUIManager), "tooltipOwner");
 
 
+        internal static void ItemImage(CustomUIBuilder b, GameItem item, float maxW)
+        {
+            Sprite icon = Looks.ItemIcon(item);
+            if (icon == null) return;
+            Vector2 size = icon.rect.size;
+            float k = Mathf.Min(1f, Mathf.Min(IconH / size.y, maxW / size.x));
+            b.BeginRow(0f, TextAnchor.MiddleCenter);
+            FixHeight(b.CurrentContainer.gameObject, size.y * k);
+            b.AddImage(icon, size.x * k, size.y * k);
+            if (b.Last != null)
+            {
+                b.Last.SetFixedWidth(size.x * k);
+                FixHeight(b.Last.root, size.y * k);
+            }
+            b.End();
+        }
+
+
         internal static string Green(string text) { return "<color=#" + ColorUtility.ToHtmlStringRGB(MachineryStyle.PROGRESS_FILL) + ">" + text + "</color>"; }
 
 #if !NR_RELEASE
@@ -242,6 +260,14 @@ namespace NightRun
             if (le == null) le = go.AddComponent<LayoutElement>();
             le.minHeight = le.preferredHeight = h;
             le.flexibleHeight = 0f;
+        }
+
+        internal static void FixWidth(GameObject go, float w)
+        {
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            if (le == null) le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = w;
+            le.flexibleWidth = 0f;
         }
 
         private Vector2 CellPosition(int col, float row) { return new Vector2(col * (CardW + GapX), _top + row * (CardH + _gapY)); }

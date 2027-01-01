@@ -49,7 +49,6 @@ namespace NightRun.Rules
         public int Need = 1, Levels = 1;
 
         public UpgradeNeed[] Cost { get { return _list ?? new[] { new UpgradeNeed(_item, Need) }; } }
-        public int Total { get { return UpgradeCost.Sum(Cost) * Levels; } }
 
         internal readonly List<List<Before>> After = new List<List<Before>>();
 

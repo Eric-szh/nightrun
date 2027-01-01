@@ -14,12 +14,12 @@ namespace NightRun
 
 
 
-    internal static class CaptureWindow
+    internal sealed class CaptureWindow : WindowShell<CaptureWindow.Pieces>
     {
 
-        private sealed class Pieces : WindowPieces
+        internal sealed class Pieces : WindowPieces
         {
-            internal Pieces() : base("[缴获]", "缴获窗口", "一件缴获", "关上时放到地面") { }
+            public Pieces() : base("[缴获]", "缴获窗口", "一件缴获", "关上时放到地面") { }
             protected override bool Mine(GameItem item) { return _mine.Contains(item); }
             protected override void Adopt(GameItem piece, GameItem from) { _mine.Add(piece); }
             protected override void Disown(GameItem shell) { _mine.Remove(shell); }
@@ -29,33 +29,13 @@ namespace NightRun
             protected override void ForgetMore() { _mine.Clear(); _revealed.Clear(); _onReveal = null; _onClosed = null; }
         }
 
-        private static readonly Pieces P = new Pieces();
         private static readonly HashSet<GameItem> _mine = new HashSet<GameItem>();
         private static readonly HashSet<GameItem> _revealed = new HashSet<GameItem>();
         private static Action<GameItem> _onReveal;
         private static Action<List<GameItem>, HashSet<GameItem>> _onClosed;
         private static bool _skip;
 
-        public static bool IsOpen { get { return P.IsOpen; } }
-        internal static bool Emptied { get { return P.Emptied; } }
-        internal static bool Holds(GameItem item) { return P.Holds(item); }
-        internal static bool Shown(GameItem item) { return P.Shown(item); }
-        internal static bool Within(GameItem item) { return P.Within(item); }
-        internal static void SettleNow(GameItem item) { P.SettleNow(item); }
-        internal static void TakeAllNow() { P.TakeAllNow(); }
-        internal static void Replace() { P.Replace(); }
-        internal static PixelWindow Window { get { return P.Window; } }
-        internal static GameGridInventory DevGrid { get { return P.Grid; } }
-        internal static int DevShown { get { return P.InBox.Count; } }
-        internal static int DevPending { get { return P.Pending.Count; } }
-        internal static int DevCovered { get { return P.Covers.Count; } }
-        internal static int DevTakenCount { get { return P.Taken.Count; } }
-        internal static bool DevIsCovered(GameItem it) { return it != null && P.Covers.ContainsKey(it); }
-        internal static bool DevRevealed { get { return P.AllRevealed; } }
-        internal static bool DevTaking { get { return P.Taking; } }
-        internal static float DevSecondsLeft { get { return P.SecondsLeft; } }
-        internal static List<GameItem> DevItems() { return P.Items(); }
-        internal static GameItem DevDragFirstOut(out string where) { return P.DragFirstOut(out where); }
+
         internal static readonly List<string> DevPlanOrder = P.PlanOrder;
 
 
@@ -114,7 +94,7 @@ namespace NightRun
             BagDock.Hold("capture", true);
             P.Replace();
 
-            NightSfx.Original("OPEN_CASE_PLASTIC1", "OPEN_CASE_PLASTIC");
+            WindowPieces.OpenSound();
             PlaceAll(order);
             ProbeLog.Line("[缴获] 打开缴获窗口：" + P.Pending.Count + " 件放进格子" + (P.NoRoom.Count > 0 ? "，放不下 " + P.NoRoom.Count + " 件（关上时放到地面）" : "")
                 + "；出场顺序 " + string.Join("、", P.Pending.ConvertAll(i => i.identifier + "(" + P.Dur[i].ToString("0.0") + " 秒)").ToArray()));
@@ -238,7 +218,7 @@ namespace NightRun
 
 
             float ax, ay, aw, ah;
-            if (!WindowArea.Of(w, out ax, out ay, out aw, out ah)) { ax = 0f; ay = 0f; aw = cw; ah = ch; }
+            WindowArea.OfOrParent(w, parent, out ax, out ay, out aw, out ah);
             float k = aw / 1920f;
 
             float floor = BagLift.FloorFor(w, ay, ah, out _);
@@ -266,7 +246,7 @@ namespace NightRun
             if (y - wh < floor) y = floor + wh;
             if (y > ay) y = ay;
             w.anchoredPosition = new Vector2(x, y);
-            DevPlacedAt = how + "；窗口 " + w.anchoredPosition + " 大小 " + ww + "x" + wh + "；画布 " + cw.ToString("0") + "x" + ch.ToString("0") + "；画面条 (" + ax.ToString("0.#") + ", " + ay.ToString("0.#") + ") " + aw.ToString("0.#") + "x" + ah.ToString("0.#") + "；背包窗口顶边 " + floor.ToString("0");
+            DevPlacedAt = how + "；窗口 " + w.anchoredPosition + " 大小 " + ww + "x" + wh + "；画布 " + cw.ToString("0") + "x" + ch.ToString("0") + "；画面条 (" + ax.ToString("0.#") + ", " + ay.ToString("0.#") + ") " + aw.ToString("0.#") + "x" + ah.ToString("0.#") + "；下限 " + floor.ToString("0");
             ProbeLog.Line("[缴获] " + DevPlacedAt);
         }
     }

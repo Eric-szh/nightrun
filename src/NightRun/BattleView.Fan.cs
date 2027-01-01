@@ -102,20 +102,6 @@ namespace NightRun
         }
 
 
-        private static Pos? NearestFoeCell()
-        {
-            Unit p = _b.Player, best = null;
-            int bestD = int.MaxValue;
-            foreach (Unit u in _b.Units)
-            {
-                if (!IsFoe(u) || !InSights(p, u)) continue;
-                int d = Math.Abs(u.Pos.X - p.Pos.X) + Math.Abs(u.Pos.Y - p.Pos.Y);
-                if (d < bestD) { bestD = d; best = u; }
-            }
-            return best == null ? (Pos?)null : best.Pos;
-        }
-
-
         private static void EnterFan(Pos? at)
         {
             ClearPending();
@@ -195,7 +181,7 @@ namespace NightRun
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
-            if (v.Fan != null) HpAimFan(v, aim);
+            if (v.FanLost != null) HpAimFan(v);
             string[] rows = FanRows(v, gun, aim);
             string kick = DrawKickPreview(gun, aim);
             if (kick != null) { var more = new List<string>(rows); more.Insert(0, kick); rows = more.ToArray(); }

@@ -94,7 +94,12 @@ namespace NightRun
 
         private static string DrawKickPreview(int hand, Pos aim, int apCost = -1)
         {
-            KickPreview k = _b.PreviewKick(hand, aim, apCost);
+            return DrawKick(hand, _b.PreviewKick(hand, aim, apCost), _b.Player.Pos);
+        }
+
+
+        private static string DrawKick(int hand, KickPreview k, Pos from)
+        {
             if (!k.Has) { AimRecoilBar(hand); return null; }
             _kickAdd[hand] = k.Add;
             DrawKickCells(hand);
@@ -102,7 +107,7 @@ namespace NightRun
             if (k.Moves)
             {
                 DashedCellFrame(k.To, 2f, Ui.Warn);
-                Vector2 a = Center(_b.Player.Pos), b = Center(k.To);
+                Vector2 a = Center(from), b = Center(k.To);
                 Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, Ui.Warn);
             }
             return "<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">" + Shown.Fixed(Loc.T((k.NextTurn ? "nightrun.battle.kick_badge_next" : "nightrun.battle.kick_badge") + (k.Moves ? "" : "_stuck"))) + "</color>";

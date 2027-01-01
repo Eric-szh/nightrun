@@ -33,7 +33,7 @@ namespace NightRun
         {
             Battle b = RunSession.Current;
             if (b == null) return UaLine("不对：不在房间里");
-            string want = BattleView.UpperZone(RoomThemes.Get(theme).Look);
+            string want = UpperZones.Drawn(RoomThemes.Get(theme).Look).Id;
             string info = BattleView.DevUpperInfo();
             bool crates = b.Containers.All(c => c.Remains || BattleView.CrateKey(c).StartsWith("nr_upbox_"));
 

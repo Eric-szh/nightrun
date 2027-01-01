@@ -327,8 +327,6 @@ namespace NightRun
             }
         }
 
-        private static string Signed(long v) { return v > 0 ? "+" + v : v.ToString(); }
-
         private static int Get(Dictionary<string, int> d, string k) { int v; return d != null && d.TryGetValue(k, out v) ? v : 0; }
 
         private static string RepText(Dictionary<string, int> d)

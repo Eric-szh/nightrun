@@ -4,10 +4,12 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
-    public struct ChargePreview
+    public struct WalkInPreview
     {
         public bool Ok;
         public MeleeOdds Odds;
+        public ShotPreview Gun;
+        public KickPreview Kick;
         public bool Runup;
         public List<int> Spotted;
         public Battle.AlertPreview Alert;
@@ -20,26 +22,54 @@ namespace NightRun.Rules
 
 
 
-        public ChargePreview PreviewCharge(BattleAction a)
+        public WalkInPreview PreviewWalkIn(BattleAction a)
         {
-            var r = new ChargePreview { Spotted = new List<int>() };
+            var r = new WalkInPreview { Spotted = new List<int>() };
             string why;
-            if (a.Type != ActionType.Charge || !CanApply(a, out why)) return r;
+            if (!CanApply(a, out why)) return r;
             Unit target = Find(a.TargetId);
-            int dmgPct = ChargeDamagePct(Player.Pos, target.Pos);
+            bool charge = a.Type == ActionType.Charge;
+            int dmgPct = charge ? ChargeDamagePct(Player.Pos, target.Pos) : 100;
             r.Runup = dmgPct != 100;
-            Battle sim = Clone(1UL, true);
-            Unit st = sim.Find(a.TargetId);
-            if (st == null || !((IActionHost)sim).WalkTo(sim.Player, a.Cell, sim.ChargeCellsOf(sim.Player), a.TargetId)) return r;
-            r.Alert = sim.RehearsedAlert(sim.Player);
-            if (!ActionDesk.ChargeStrikes(sim, sim.Player, sim.WeaponInHand(sim.Player, a.Hand), st)) return r;
-            r.Odds = sim.PreviewMeleeWith(sim.NextHit(sim.Player, Cfg.CostCharge), st, a.Hand, null, false, dmgPct);
-            sim.Notice();
+            Unit by, st;
+            Battle sim = WalkedIn(a, out by, out st);
+            if (sim == null) return r;
+            bool walks = ActionTraits.WalksIn(a, Player);
+            if (walks) r.Alert = sim.RehearsedAlert(sim.Player);
+            if (!ActionDesk.Strikes(sim, by, a, st)) return r;
+            if (!charge)
+            {
+                int gun, blade;
+                CqbHands(out gun, out blade);
+                r.Odds = sim.PreviewDualMelee(st, blade); r.Gun = sim.PreviewCqbShot(gun, st); r.Kick = sim.PreviewKick(gun, st.Pos, sim.CostOf(ActionType.Cqb).Ap);
+            }
+            else r.Odds = sim.PreviewMeleeWith(sim.NextHit(sim.Player, Cfg.CostCharge), st, a.Hand, null, false, dmgPct);
+            if (walks) sim.Notice();
             for (int i = 0; i < Units.Count && i < sim.Units.Count; i++)
                 if (!Units[i].IsAlly && Units[i].Mood == Mood.Unaware && sim.Units[i].Mood != Mood.Unaware) r.Spotted.Add(Units[i].Id);
             r.Ok = true;
             return r;
         }
+
+
+
+
+
+        internal Battle WalkedIn(BattleAction a, out Unit by, out Unit t)
+        {
+            Battle sim = Clone(1UL, true);
+            by = sim.ActorOf(a); t = sim.Find(a.TargetId);
+            return ActionDesk.WalkIn(sim, sim, by, a) ? sim : null;
+        }
+
+
+        public int WalkInCells(Unit u, ActionType t) { return t == ActionType.Cqb ? StepCells(u, Cfg.CqbStepCells) : ChargeCellsOf(u); }
+
+
+        public int StepCells(Unit u, int cells) { return CellsOf(u, Ways.MyStep, cells); }
+
+
+        public int MyCqbAwayCells { get { return StepCells(Player, Cfg.CqbAwayCells); } }
 
 
         internal int ChargeDamagePct(Pos from, Pos target)
@@ -54,21 +84,28 @@ namespace NightRun.Rules
 
 
 
-        public List<BattleAction> ChargeActions(int hand, Unit t)
+        public List<BattleAction> ChargeActions(int hand, Unit t) { return LandingActions(t, c => BattleAction.Charge(hand, t.Id, c)); }
+
+
+        public List<BattleAction> CqbActions(Unit t) { return LandingActions(t, c => BattleAction.Cqb(t.Id, c)); }
+
+
+        public List<BattleAction> LandingActions(Unit t, Func<Pos, BattleAction> to)
         {
             var list = new List<BattleAction>();
             if (t == null) return list;
             string why;
-            foreach (Pos c in ChargeAround(t.Pos))
+            foreach (Pos c in LandingsAround(t.Pos))
             {
-                BattleAction a = BattleAction.Charge(hand, t.Id, c);
-                if (CanApply(a, out why)) list.Add(a);
+                BattleAction a = to(c), mine = a;
+                mine.ActorId = MyDoer(a.Type).Id;
+                if (CanApply(mine, out why)) list.Add(a);
             }
             return list;
         }
 
 
-        public IEnumerable<Pos> ChargeAround(Pos p)
+        public IEnumerable<Pos> LandingsAround(Pos p)
         {
             var seen = new HashSet<Pos> { p };
             foreach (Pos step in Grid.Steps)

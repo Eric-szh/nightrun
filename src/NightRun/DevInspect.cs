@@ -898,7 +898,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "route", Name = "路线图",
-                Look = "战斗画面配色：左边状态栏地点图（原大小）、生命、两只手、投保，右边路线栏完整；窗口外右边那一栏（和战斗右栏同一个位置）三根条在原版面板下面、小块、记录",
+                Look = "战斗画面配色：左边状态栏本趟收益、地点图（原大小）、生命、投保，右边路线栏完整；窗口外右边那一栏（和战斗右栏同一个位置）三根条在原版面板下面、小块、记录",
                 Stage = () => RunSession.DevStage("route", 0)
             });
             _steps.Add(new Step

@@ -331,7 +331,7 @@ namespace NightRun
         internal static bool DevChaserBlocks(out string line)
         {
             Canvas sc = _devRoot.GetComponentInParent<Canvas>();
-            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             Transform layer = _devRoot.Find("chase_hits");
             int seen = 0, under = 0;
             foreach (SpriteButton b in _devRoot.GetComponentsInChildren<SpriteButton>())
@@ -355,7 +355,7 @@ namespace NightRun
             var said = new List<string>();
             bool all = DevChasers.Count >= 2;
             Canvas sc = _devRoot.GetComponentInParent<Canvas>();
-            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             foreach (string dot in DevChasers)
             {
                 string[] xy = dot.Substring(dot.LastIndexOf(' ') + 1).Split(',');

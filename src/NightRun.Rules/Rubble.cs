@@ -22,7 +22,7 @@ namespace NightRun.Rules
             {
                 case "crowbar": return "common_electronic";
                 case "wire_cutter": return "wire";
-                case "welder": return "scrap_metal";
+                case "welder": return SiteLoot.ScrapId;
                 default: return null;
             }
         }

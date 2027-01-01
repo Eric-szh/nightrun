@@ -40,13 +40,14 @@ namespace NightRun
 
 
 
-        internal static bool Bullet(IShotPen pen, ShotPath p, float t)
+        internal static bool Bullet(IShotPen pen, ShotPath p, float t, bool heavy = false)
         {
             float fly = p.Fly, k = Mathf.Min(1f, t / fly), fade = Mathf.Clamp01((t - fly) / TrailFade);
             if (p.Nothing || fade >= 1f) return false;
             var trail = new Color(1f, 0.80f, 0.35f, (p.Pellet ? 0.6f : 0.75f) * (1f - fade));
             ShotSpot end = pen.Stop(p.From, p.To);
             ShotDot from = pen.At(p.From), tip = Tip(pen, p, t);
+            if (heavy) { Slug(pen, p, t, end, from, tip, 1f - fade); return true; }
             pen.Line(from.At, tip.At, (p.Pellet ? 2f : 3f) * tip.Unit, trail);
             if (t >= fly) return true;
 
@@ -54,6 +55,16 @@ namespace NightRun
             ShotDot tail = pen.At(ShotSpot.Lerp(p.From, end, back)), head = pen.At(ShotSpot.Lerp(p.From, end, back + len));
             pen.Line(tail.At, head.At, (p.Pellet ? 4f : 6f) * head.Unit, new Color(1f, 0.98f, 0.85f, 1f));
             return true;
+        }
+
+
+        private static void Slug(IShotPen pen, ShotPath p, float t, ShotSpot end, ShotDot from, ShotDot tip, float shown)
+        {
+            float k = Mathf.Min(1f, t / p.Fly);
+            ShotDot back = pen.At(ShotSpot.Lerp(p.From, end, Mathf.Max(0f, k - 0.45f))), mid = pen.At(ShotSpot.Lerp(p.From, end, Mathf.Max(0f, k - 0.18f)));
+            pen.Line(back.At, tip.At, 5f * from.Unit, new Color(1f, 0.59f, 0.16f, 0.8f * shown));
+            if (t >= p.Fly) return;
+            pen.Line(mid.At, tip.At, 7f * from.Unit, Hot);
         }
 
 
@@ -82,14 +93,15 @@ namespace NightRun
             d.Normalize();
             float px = Block(a.Cell, big);
             Vector2 c = a.At + d * (atMuzzle ? px * 1.5f : a.Cell * 0.55f - px * 4.5f);
-            float cx = Mathf.Round(c.x), cy = Mathf.Round(c.y);
+
+            float cx = Mathf.Round(c.x) - Mathf.Floor(px / 2f), cy = Mathf.Round(c.y) - Mathf.Floor(px / 2f);
 
             int fx = Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x > 0 ? 1 : -1) : 0, fy = fx == 0 ? (d.y > 0 ? 1 : -1) : 0;
             foreach (KeyValuePair<int[,], Color> part in t < FlashFull ? Whole : Middle)
                 for (int k = 0; k < part.Key.GetLength(0); k++)
                 {
                     int i = part.Key[k, 0], j = part.Key[k, 1];
-                    pen.Box(new Vector2(Mathf.Round(cx + (i * fx - j * fy) * px - px / 2f), Mathf.Round(cy + (i * fy + j * fx) * px - px / 2f)), px, part.Value);
+                    pen.Box(new Vector2(cx + (i * fx - j * fy) * px, cy + (i * fy + j * fx) * px), px, part.Value);
                 }
             return true;
         }
@@ -205,7 +217,35 @@ namespace NightRun
         internal static float FloatAlpha(float t) { return Mathf.Clamp01((1f - t / FloatLife) / 0.4f); }
 
         internal static float FloatSize(float cell, float big) { return Mathf.Round(Mathf.Max(16f, cell * 0.30f) * big); }
-        internal static void FloatEdge(TextMeshProUGUI t) { t.outlineWidth = 0.25f; t.outlineColor = new Color32(10, 8, 12, 255); }
+
+
+
+
+        internal static void FloatEdge(TextMeshProUGUI t)
+        {
+            if (_floatFont == null) MakeFloatFont();
+            t.font = _floatFont;
+            t.fontSharedMaterial = _floatFont.material;
+            t.fontSize *= 1.1f;
+        }
+
+        private static TMP_FontAsset _floatFont;
+
+
+        private static void MakeFloatFont()
+        {
+            FontLoader fonts = FontLoader.Instance;
+            _floatFont = UnityEngine.Object.Instantiate(fonts.tektur);
+            _floatFont.fallbackFontAssetTable = new List<TMP_FontAsset> { fonts.lubrifont, Ui.Font };
+            var edge = new Material(fonts.tektur.material);
+            edge.EnableKeyword("OUTLINE_ON");
+
+            edge.SetFloat(ShaderUtilities.ID_FaceDilate, 0.45f);
+            edge.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.3f);
+            edge.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(10, 8, 12, 255));
+            ShaderUtilities.UpdateShaderRatios(edge);
+            _floatFont.material = edge;
+        }
 
 
         internal const float RedTime = 0.22f;

@@ -115,7 +115,6 @@ namespace NightRun
             ProbeLog.Try("思索：按住", PonderHold.Boot);
 
             ProbeLog.Try("模组设置：登记", ModSettings.Register);
-            ModHook.OnGameLoadedLate += ModSettingsRefresh;
 
             ModHook.OnModItemDirectoryInit += RegisterItems;
 
@@ -308,11 +307,8 @@ namespace NightRun
             ModHook.OnGameLoadedLate -= DragSuspectsOnLoad;
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;
             ProbeLog.Try("拖放：撤掉每帧看松手", DragWatch.Remove);
-            ModHook.OnGameLoadedLate -= ModSettingsRefresh;
             ProbeLog.Unhook();
         }
-
-        private static void ModSettingsRefresh() { ProbeLog.Try("模组设置：读档后核对节名", ModSettings.Refresh); }
 
 
         private static void MarkAssetsReady(LoadedMod m)

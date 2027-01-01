@@ -478,7 +478,7 @@ namespace NightRun
                     s.Saved.Add(new ForeignGunCache.Gun
                     {
                         Id = id, Name = name, Caliber = w.Caliber, Stats = NightStats(g, cfg), Size = Tag(g, "GUN_SIZE_TAG"), Attachments = ExternalMods(g),
-                        Suppressed = Tag(g, "GUN_SUPPRESSED_TAG"), Traits = TraitsOf(g, cfg, null), Flags = ForeignGunCache.Gun.FlagsOf(w), Repairability = w.Repairability,
+                        Suppressed = Tag(g, "GUN_SUPPRESSED_TAG"), Traits = TraitsOf(g, cfg, null), Flags = ForeignGunCache.Gun.FlagsOf(w), Parts = w.Parts, Special = w.Special, Repairability = w.Repairability,
                     });
                 }
                 if (w == null || !w.IsGun || Calibers.IsBuiltin(w.Caliber)) s.Seen.Add(id);

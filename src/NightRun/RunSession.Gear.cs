@@ -97,10 +97,8 @@ namespace NightRun
             if (!Aftermath.PayFee(fee))
             {
                 int cash = PlayerStore.Instance != null ? PlayerStore.Instance.GetCash() : 0;
-                _challengeNote = Loc.T("nightrun.run.ins_depart_short", fee, Math.Max(0, fee - cash));
                 ProbeLog.Line("[保险] 出发时付不起保费 " + fee + "（现金 " + cash + "），不出发");
-                ShowBoard();
-                ProbeLog.Flush();
+                BlockDeparture(Loc.T("nightrun.run.ins_depart_short", fee, Math.Max(0, fee - cash)));
                 return false;
             }
             _trip.FeePaid = fee;
@@ -210,18 +208,16 @@ namespace NightRun
 
         private static void UtilityNow(out bool toolbox, out int traps, out bool light, out WeaponSpec blade, out bool crowbar)
         {
-            toolbox = false; traps = 0; light = false; blade = null; crowbar = false;
+            toolbox = false; traps = 0;
+            var box = new NightRun.Rules.Loadout();
             foreach (GameItem it in GearWindow.UtilityItems())
             {
                 if (it == null) continue;
                 if (it.identifier == Abilities.ToolboxId) toolbox = true;
                 else if (it.identifier == Abilities.RatTrapId) traps += Math.Max(1, it.unitCount);
-                UtilityDef d = GameBridge.SlotDefOf(it);
-                if (d != null && d.Fx.Dazzle) light = true;
-                if (d != null && d.Fx.Pry) crowbar = true;
-                WeaponSpec w = GameBridge.UtilityBladeSpec(it, Cfg);
-                if (w != null && (blade == null || w.Damage > blade.Damage)) blade = w;
+                UtilityDefs.PutIn(box, GameBridge.SlotDefOf(it), GameBridge.UtilityBladeSpec(it, Cfg));
             }
+            light = box.UtilityLight; blade = box.UtilityBlade; crowbar = box.UtilityCrowbar;
         }
 
 
@@ -234,6 +230,9 @@ namespace NightRun
 
 
         private static readonly List<GameItem> _utilPrev = new List<GameItem>();
+
+
+        private static bool NotStockInSlot(GameItem it) { int key; return GameBridge.AmmoKeyOf(it, out key); }
 
 
 
@@ -250,9 +249,9 @@ namespace NightRun
             foreach (GameItem it in now)
             {
                 UtilityFx fx = UtilityDefs.Fx(GameBridge.PassiveOfItem(it));
-                if (fx.NotAmmoInSlot && (!fighting || GearOpenInRoom))
+                if (NotStockInSlot(it))
                 {
-                    BookOut(it, BookRules.UtilityAmmo);
+                    if (!fighting || GearOpenInRoom) BookOut(it, BookRules.UtilityAmmo);
                 }
                 else if (fx.UseFromSlot && !GameBridge.IsRegistered(_carried, it))
                 {
@@ -261,7 +260,7 @@ namespace NightRun
                 }
             }
             var gone = new List<GameItem>();
-            foreach (GameItem it in _utilPrev) if (it != null && !now.Contains(it) && UtilityDefs.Fx(GameBridge.PassiveOfItem(it)).NotAmmoInSlot) gone.Add(it);
+            foreach (GameItem it in _utilPrev) if (it != null && !now.Contains(it) && NotStockInSlot(it)) gone.Add(it);
 
 
 
@@ -370,6 +369,16 @@ namespace NightRun
             _state.ArmorWeight = ArmorWeight.None;
             if (wasN != pieces.Count || wasDur != SumDur(_state.Worn))
                 ProbeLog.Line("[装备] 护甲 " + pieces.Count + " 件，耐久 " + SumDur(_state.Worn) + "（各件 " + (each.Count > 0 ? string.Join("；", each.ToArray()) : "无") + "）");
+        }
+
+
+        internal static bool AtRest
+        {
+            get
+            {
+                int here = Active && _route != null ? RouteNet.HereRoom(_route) : -1;
+                return here >= 0 && _route.Nodes[here].Kind == RoomKind.Rest;
+            }
         }
 
 

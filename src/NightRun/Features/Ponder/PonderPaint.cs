@@ -144,7 +144,6 @@ namespace NightRun
         }
 
 
-        internal Rect Where(RectTransform t) { return Where(t, t.rect); }
 
         internal Rect Where(RectTransform t, Rect part)
         {

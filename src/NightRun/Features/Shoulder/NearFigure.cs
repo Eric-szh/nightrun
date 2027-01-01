@@ -13,6 +13,7 @@ namespace NightRun
     {
         internal const int Size = 128;
         internal const float BarrelUp = 36f;
+        internal const float Drawn = 45f;
 
 
         internal sealed class Shot
@@ -23,6 +24,8 @@ namespace NightRun
             internal Vector2 Size = new Vector2(NearFigure.Size, NearFigure.Size), Pivot = new Vector2(52f, 74f);
             internal float Big = 2f;
             internal Vector2 Muzzle;
+
+            internal float Up = BarrelUp;
         }
 
         private sealed class Gun
@@ -141,7 +144,7 @@ namespace NightRun
             Lay(whole, all, 0, 0);
             Mend(whole);
             for (int y = 0; y < Size; y++) for (int x = 0; x < Size; x++) if (all.Get(x, y).a == 0 && whole.Get(x, y).a > 0) mid.Set(x, y, whole.Get(x, y));
-            return _made[key] = new Shot { Under = Sharp(under), Tex = Sharp(mid), Over = Sharp(over), Muzzle = Tip(guns) };
+            return _made[key] = new Shot { Under = Sharp(under), Tex = Sharp(mid), Over = Sharp(over), Muzzle = Tip(guns), Up = Drawn };
         }
 
 
@@ -226,12 +229,7 @@ namespace NightRun
             return on;
         }
 
-        private static void Lay(Pix o, Pix p, int ox, int oy)
-        {
-            if (p == null) return;
-            for (int y = 0; y < p.H; y++) for (int x = 0; x < p.W; x++)
-                if (p.Get(x, y).a > 0 && o.In(x + ox, y + oy)) o.Set(x + ox, y + oy, Pix.Over(o.Get(x + ox, y + oy), p.Get(x, y)));
-        }
+        private static void Lay(Pix o, Pix p, int ox, int oy) { o.Lay(p, ox, oy); }
 
 
         private static Vector2 Tip(Pix p)

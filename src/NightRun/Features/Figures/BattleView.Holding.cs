@@ -22,6 +22,7 @@ namespace NightRun
             return new FigureItem(p, body.CarryGrip, key);
         }
 
+
         private const string CrateItem = "nightrun.crate", CrateClass = "crate", CratePicture = "nr_crate_den_target";
 
 
@@ -43,9 +44,9 @@ namespace NightRun
                 itemId = u.ThrewDown ? BareItem : u.Gun.Weapon.Id;
                 return;
             }
-            cls = MeleeClass(u.AttackClass);
+            cls = Looks.MeleeClassName(u.AttackClass);
             itemId = u.MeleeId ?? u.Def.MeleeWeapon;
-            if (string.IsNullOrEmpty(itemId)) itemId = cls == "knife" ? "kitchen_knife" : cls == "cleaver" ? "kitchen_cleaver" : "pipe_weapon";
+            if (string.IsNullOrEmpty(itemId)) itemId = StandInItem(cls);
             if (u.ThrewDown || u.Def.Theirs != null && u.Def.Theirs.BareHands) itemId = BareItem;
         }
 
@@ -56,8 +57,6 @@ namespace NightRun
             if (cls != null && cls != Looks.LightClass && cls != Looks.IconClass) return cls;
             return gun.Weapon != null && gun.Weapon.TwoHanded ? "rifle" : "pistol";
         }
-
-        private static string MeleeClass(WeaponClass c) { return c == WeaponClass.Blade ? "knife" : c == WeaponClass.HeavyBlade ? "cleaver" : "blunt"; }
 
 
         private static string StandInItem(string cls)

@@ -115,7 +115,11 @@ namespace NightRun.Rules
 
 
         RegainRoom = 1 << 30,
-        RegainBreathe = 1L << 31
+        RegainBreathe = 1L << 31,
+
+
+
+        MyStep = 1L << 32
     }
 
 
@@ -241,6 +245,7 @@ namespace NightRun.Rules
     }
 
     public delegate StatVal StatFn(in StatAsk q);
+    public delegate string StatRowFn(in StatAsk q);
 
 
     public sealed class StatLine
@@ -257,9 +262,11 @@ namespace NightRun.Rules
 
         public readonly StatFn Of;
 
-        public StatLine(string id, Stat stat, Seg seg, Ways ways, Side side, string row, StatFn of, string source = StatLines.OwnSource)
+        public readonly StatRowFn RowFor;
+
+        public StatLine(string id, Stat stat, Seg seg, Ways ways, Side side, string row, StatFn of, string source = StatLines.OwnSource, StatRowFn rowFor = null)
         {
-            Id = id; Stat = stat; Seg = seg; Ways = ways; Side = side; Row = row; Of = of; Source = source;
+            Id = id; Stat = stat; Seg = seg; Ways = ways; Side = side; Row = row; Of = of; Source = source; RowFor = rowFor;
         }
     }
 
@@ -299,6 +306,7 @@ namespace NightRun.Rules
 
             Hit("dazzle.on", Any, Side.Ours, "dazzle", (in StatAsk q) => q.Vs != null && !q.Vs.IsAlly && DazzledState.Now(q.Vs) ? q.Cfg.DazzleYourHitBonus : 0),
             Hit("dazzle.off", Ways.Gun | Ways.Melee, Side.Foe, "dazzle", (in StatAsk q) => DazzledState.Now(q.By) ? -q.Cfg.DazzleHitPenalty : 0),
+            Hit("fear", Ways.Gun | Ways.Melee, Side.Foe, "nightrun.battle.et_fear", (in StatAsk q) => -q.B.FearPenalty(q.By)),
 
             Hit("luck.you", Any, Side.You, "luck", (in StatAsk q) => q.B.LuckHitOf(q.By)),
             Hit("luck.them", Ways.Gun | Ways.Melee, Side.Foe, "luck.them", (in StatAsk q) => q.Vs != null && q.Vs.IsAlly ? -q.B.LuckHitOf(q.Vs) : 0),
@@ -339,7 +347,7 @@ namespace NightRun.Rules
             Walk("shield", Ways.MyWalk, "shield", (in StatAsk q) => Battle.HoldsShield(q.By) ? Math.Max(1, q.Now - q.Cfg.ShieldMoveCut) - q.Now : 0),
 
             Walk("hobble", Ways.MyWalk, "hobble", (in StatAsk q) => q.By.HobbledRound > 0 && q.By.HobbledRound == q.B.Round ? Math.Max(1, q.Now - q.Cfg.CardHobbleCells) - q.Now : 0),
-            Walk("dream", Ways.MyWalk | Ways.MyCharge, "dream", (in StatAsk q) => q.B.DreamMoveBonus(q.By)),
+            Walk("dream", Ways.MyWalk | Ways.MyCharge | Ways.MyStep, "dream", (in StatAsk q) => q.B.DreamMoveBonus(q.By)),
             Walk("rally", Ways.CardWalk, "rally", (in StatAsk q) => q.B.RallyBonus(q.By, q.Card)),
             Walk("push", Ways.CardWalk, "push", (in StatAsk q) => q.Card.Mode != CardMode.Flee ? q.B.LedgerPushBonus(q.By) : 0),
             Walk("energy", Ways.CardWalk, "energy", (in StatAsk q) => q.B.EnergyBonus(q.By, q.Card)),
@@ -369,7 +377,7 @@ namespace NightRun.Rules
             Dmg("dodged", Seg.Mul, Ways.Shell, Side.All, "dodged", (in StatAsk q) => q.Hit.Dodged ? StatVal.Pct(q.Cfg.GrenadeDodgeKeepPct) : StatVal.Same),
             Dmg("foe.pct", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Shell, Side.Foe, "fierce", (in StatAsk q) => StatVal.Pct(q.B.EnemyDamagePct)),
             Dmg("foe.arm", Seg.Mul, Ways.Gun | Ways.Melee, Side.Foe, "wound", (in StatAsk q) => q.Hit.ArmSpared ? StatVal.Same : StatVal.Pct(BodyParts.DamageKept(q.Cfg, q.By))),
-            Dmg("foe.wrecker", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Shell, Side.Foe, "nightrun.elite.affix.9", WreckerAffix.Hurts),
+            new StatLine("foe.wrecker", Stat.Damage, Seg.Mul, Ways.Gun | Ways.Melee | Ways.Shell, Side.Foe, "nightrun.elite.affix.9", WreckerAffix.Hurts, rowFor: WreckerAffix.Row),
             Dmg("foe.card", Seg.Mul, Ways.Gun, Side.Foe, "hard", (in StatAsk q) => StatVal.Pct(q.Hit.ActPct)),
             Dmg("crit", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot, Side.All, "crit", (in StatAsk q) => StatVal.Pct(q.Hit.CritPct * q.Hit.PartPct / 100)),
 
@@ -463,7 +471,7 @@ namespace NightRun.Rules
             {
                 int v = pile[i].Of(q).Num;
                 q.Now += v;
-                if (rows != null && v != 0) rows.Add(RowOf(pile[i], v));
+                if (rows != null && v != 0) rows.Add(RowOf(pile[i], v, q));
             }
             return q.Now;
         }
@@ -493,7 +501,7 @@ namespace NightRun.Rules
                 if (m.Num == m.Den) continue;
                 int was = rows != null ? v.Ceil() : 0;
                 v = v.Mul(m.Num, m.Den);
-                if (rows != null && v.Ceil() != was) rows.Add(RowOf(pile[i], v.Ceil() - was));
+                if (rows != null && v.Ceil() != was) rows.Add(RowOf(pile[i], v.Ceil() - was, q));
             }
             return v;
         }
@@ -545,12 +553,12 @@ namespace NightRun.Rules
             {
                 int v = pile[i].Of(q).Num;
                 sum += v;
-                if (rows != null && v != 0) rows.Add(RowOf(pile[i], v));
+                if (rows != null && v != 0) rows.Add(RowOf(pile[i], v, q));
             }
             return sum;
         }
 
-        private static StatRow RowOf(StatLine l, int v) { return new StatRow { Id = l.Id, Row = l.Row, Source = l.Source, Value = v }; }
+        private static StatRow RowOf(StatLine l, int v, in StatAsk q) { return new StatRow { Id = l.Id, Row = l.RowFor != null ? l.RowFor(q) : l.Row, Source = l.Source, Value = v }; }
     }
 
     public static class StatRows

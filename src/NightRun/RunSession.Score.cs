@@ -21,6 +21,8 @@ namespace NightRun
 
             internal readonly Dictionary<int, long> AmmoPrice = new Dictionary<int, long>();
 
+            internal readonly Dictionary<int, int> AmmoPer = new Dictionary<int, int>();
+
             internal readonly Dictionary<GameItem, long> SentGoods = new Dictionary<GameItem, long>();
             internal long SentOwn;
 
@@ -71,21 +73,34 @@ namespace NightRun
             {
                 score.Start += GameBridge.Worth(it);
                 int key;
-                if (GameBridge.AmmoKeyOf(it, out key)) score.AmmoPrice[key] = it.unitValue;
+                if (GameBridge.AmmoKeyOf(it, out key))
+                {
+                    score.AmmoPrice[key] = it.unitValue;
+                    score.AmmoPer[key] = GameBridge.PerItemOf(it);
+                }
             }
             _trip.Score = score;
             ProbeLog.Line("[收支] 出发时带着的一共值 " + score.Start);
         }
 
 
+
+
+
         private static BodyWorth OnBody()
         {
             var w = new BodyWorth();
             var seen = new HashSet<GameItem>();
+            HashSet<GameItem> lose = Active ? TripEnd.WouldLose() : new HashSet<GameItem>();
+            var owed = new Dictionary<GameItem, int>();
+            if (Active) foreach (KeyValuePair<GameItem, int> o in _carried.Book.Owed()) owed[o.Key] = o.Value;
             foreach (GameItem it in Aftermath.Carried(true, false))
             {
                 seen.Add(it);
+                if (lose.Contains(it)) continue;
                 long worth = GameBridge.Worth(it);
+                int gone;
+                if (owed.TryGetValue(it, out gone)) worth -= GameBridge.Worth(it, gone);
                 if (_loot.Has(it)) w.Found(it, worth);
                 else if (_loot.NotMine(it)) w.Goods += worth;
                 else w.Own += worth;
@@ -93,10 +108,10 @@ namespace NightRun
 
             if (_trip.Machines.Count > 0 && !_end.Down)
                 foreach (GameItem m in MachinesWithMe(out _))
-                    if (seen.Add(m)) w.Found(m, GameBridge.Worth(m) + GameBridge.Kids(m, "数带着的值多少").Where(seen.Add).Sum(GameBridge.Worth));
+                    if (!lose.Contains(m) && seen.Add(m)) w.Found(m, GameBridge.Worth(m) + GameBridge.Kids(m, "数带着的值多少").Where(seen.Add).Sum(GameBridge.Worth));
 
-            foreach (IGrouping<int, HandOption> g in LoadedGuns().GroupBy(o => AmmoKeys.Key(o.Held.Weapon.Caliber, o.Held.Rounds)))
-                w.Own += GameBridge.RefundItems(_carried, g.Key, g.Sum(o => o.Held.Loaded)) * AmmoPriceOf(g.Key);
+            foreach (IGrouping<int, HandOption> g in LoadedGuns().Where(o => !lose.Contains(o.Item)).GroupBy(o => AmmoKeys.Key(o.Held.Weapon.Caliber, o.Held.Rounds)))
+                w.Own += GameBridge.RefundItems(_carried, g.Key, g.Select(o => o.Held.Loaded), AmmoPerOf(g.Key)) * AmmoPriceOf(g.Key);
             return w;
         }
 
@@ -106,6 +121,12 @@ namespace NightRun
             if (_trip.Score.AmmoPrice.TryGetValue(key, out v)) return v;
             AmmoDef d = AmmoDefs.Stock(AmmoKeys.Caliber(key), AmmoKeys.Kind(key));
             return d != null ? d.Value : 0;
+        }
+
+        private static int AmmoPerOf(int key)
+        {
+            int v;
+            return _trip.Score.AmmoPer.TryGetValue(key, out v) ? v : GameBridge.PerOfKey(key);
         }
 
 
@@ -139,13 +160,18 @@ namespace NightRun
             t.N++;
         }
 
+
         private static TripGain GainNow(BodyWorth body)
         {
+            long bounty = _end.BountyPaid;
+            int heads, perHead;
+            if (Active && TripEnd.BountyDue(out heads, out perHead))
+                bounty = Aftermath.BountyAmounts(heads, perHead).Sum();
             TripScore s = _trip.Score;
             return new TripGain(new GainFacts
             {
                 Start = s.Start, Goods = body.Goods, Own = body.Own, SentGoods = s.SentGoods.Values.Sum(), SentOwn = s.SentOwn,
-                Lost = _end.LostWorth, Fee = _trip.FeePaid, Bounty = _end.BountyPaid, Cash = s.Cash,
+                Lost = _end.LostWorth, Fee = _trip.FeePaid, Bounty = bounty, Cash = s.Cash,
             });
         }
     }

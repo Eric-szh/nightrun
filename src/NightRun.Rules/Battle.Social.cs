@@ -864,7 +864,7 @@ namespace NightRun.Rules
         internal bool IsChief(Unit u) { return IsCaptain(u) || MapFoes.IsChief(u); }
 
 
-        private bool HoldsFirm(Unit u) { AuthorFoe f = u.Def.Theirs; return IsChief(u) || FoeTiers.Of(u).Firm || f != null && f.Firm; }
+        internal bool HoldsFirm(Unit u) { AuthorFoe f = u.Def.Theirs; return IsChief(u) || FoeTiers.Of(u).Firm || f != null && f.Firm; }
 
 
         private static bool IsMute(Unit u) { AuthorFoe f = u.Def.Theirs; return f != null && f.Mute; }

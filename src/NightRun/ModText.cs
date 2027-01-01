@@ -24,6 +24,9 @@ namespace NightRun
         internal static string Of(string source, AllyText t) { return Fill(Of(source, t.Key), t.Args); }
 
 
+        internal static string FromLine(string source) { return Loc.T("nightrun.tip.panel_source", SourceName(source)); }
+
+
         internal static string SourceName(string source)
         {
             if (ModLoader.Mods != null)
@@ -60,7 +63,7 @@ namespace NightRun
             object[] vars = d.ValuesOf((ModState)bag[i]);
             name = Fill(Of(d.Source, d.Badge), vars);
             tip = Fill(OrNull(d.Source, d.Badge + "_tip"), vars) ?? name;
-            from = d.Source == ModApi.Id ? null : Loc.T("nightrun.tip.panel_source", SourceName(d.Source));
+            from = d.Source == ModApi.Id ? null : FromLine(d.Source);
             return true;
         }
 

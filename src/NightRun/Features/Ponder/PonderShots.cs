@@ -417,7 +417,7 @@ namespace NightRun
                 if (w != null) Say(w.Value);
                 if (e.Type != EventType.Damaged || _cause == null) return;
                 bool armor = e.Amount <= 0;
-                Sound(() => BattleView.PonderHit(armor));
+                Sound(() => BattleView.PonderHit(last.In, last.Who, armor));
                 if (!armor) Struck(e.UnitId, _cause.Value);
             });
             if (i >= _groupEnd && _pace == 0f && e.Amount > 0) _hit += blood ? HitWord.HurtBeat : HitWord.ArmorBeat;
@@ -434,7 +434,7 @@ namespace NightRun
                 PonderBody b = last.Copy(_t);
                 b.Down = true;
                 Bodies[e.UnitId].Add(b);
-                Sound(BattleView.PonderFall);
+                Sound(() => BattleView.PonderFall(last.In, last.Who));
                 Falls(e.UnitId, i);
                 if (!TurretBuild.Is(b.Who)) Scars.Add(new PonderScar { At = _t, Of = BattleView.PoolOf(b.Spot) });
                 Busy(_t + BattleView.ToppleFor);

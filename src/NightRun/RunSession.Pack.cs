@@ -79,7 +79,7 @@ namespace NightRun
 
             var c = new[] { rt.TransformPoint(new Vector3(0f, -w.heightPixels, 0f)), Vector3.zero, rt.TransformPoint(new Vector3(w.widthPixels, 0f, 0f)) };
             Canvas cv = rt.GetComponentInParent<Canvas>();
-            Camera cam = cv != null && cv.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? cv.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(cv);
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, c[0]), z = RectTransformUtility.WorldToScreenPoint(cam, c[2]);
             r = Rect.MinMaxRect(a.x, a.y, z.x, z.y);
             return r.width > 1f && r.height > 1f;
@@ -95,7 +95,7 @@ namespace NightRun
             Rect si, sb;
             if (!PackScreenRects(out si, out sb)) return new Rect(edge - maxW, 340f, maxW, 730f);
             Canvas dc = design.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
+            Camera dcam = WindowArea.CamOf(dc);
             System.Func<Rect, Rect> to = r =>
             {
                 Vector2 a, z;

@@ -398,9 +398,7 @@ namespace NightRun.Rules
             foreach (KeyValuePair<int, double> kv in one)
             {
                 if (kv.Value <= 1e-12 || kv.Key < 0) continue;
-                var pk = new double[n + 1];
-                for (int k = 0; k <= n; k++) pk[k] = Binom(n, k) * Math.Pow(kv.Value, k) * Math.Pow(1 - kv.Value, n - k);
-                spread[kv.Key] = pk;
+                spread[kv.Key] = BinomDist(n, kv.Value);
             }
             var need = new Dictionary<int, PassNeed>();
             foreach (Unit u in PelletPeople(L)) { PassNeed k = needOf(u); if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k; }
@@ -539,7 +537,7 @@ namespace NightRun.Rules
             foreach (Touch x in f.Ts)
             {
                 cut(x.T, 0); cut(x.T, x.Top);
-                if (x.Box) cut(x.T, Cfg.BoxHeight);
+                if (x.Box) cut(x.T, x.Shade);
             }
             cut(f.Reach, 0);
             parts.Sort();
@@ -612,8 +610,7 @@ namespace NightRun.Rules
             q = Math.Max(0, Math.Min(1, q));
             anyHit = 1.0 - Math.Pow(1.0 - q, n);
             if (q <= 0 || n <= 0) return;
-            var pk = new double[n + 1];
-            for (int k = 0; k <= n; k++) pk[k] = Binom(n, k) * Math.Pow(q, k) * Math.Pow(1 - q, n - k);
+            double[] pk = BinomDist(n, q);
             double hit;
             PelletStatsOf(pk, dmg, out avg, out min, out max, out hit);
         }
@@ -738,14 +735,7 @@ namespace NightRun.Rules
 
 
 
-        private List<FanHit> YourPelletFan(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels)
-        {
-            int sneak;
-            return YourPelletFan(by, w, aimed, rounds, origin, aim, t, cells, barrels, out sneak);
-        }
-
-
-        private List<FanHit> YourPelletFan(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels, out int sneak)
+        private List<FanHit> YourPelletFan(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels, out int sneak, out Dictionary<int, double> lost)
         {
             sneak = 0;
             ShotLine L = PelletLine(by, by.Pos, origin, w, t, aim);
@@ -753,6 +743,7 @@ namespace NightRun.Rules
             Dictionary<int, double> odds = PelletOdds(L);
             int sneaks = RangedSneak(by, w, t) ? RangedSneakMulOf(Cfg) : 1;
             PelletWalk walk = GuardedWalk(by, w, aimed, rounds, L, t, sneaks, barrels, u => CritChance(by, Ways.Gun, w, u) / 1000.0);
+            lost = walk.Lost;
             Dictionary<string, double> chains = PelletChains(L);
             Dictionary<int, PelletWalk.Told> told = walk.Reached();
             var list = new List<FanHit>();
@@ -779,7 +770,7 @@ namespace NightRun.Rules
 
 
 
-        internal PelletWalk GuardedWalk(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, ShotLine L, Unit t, int mul, int tubes, Func<Unit, double> critOf)
+        internal PelletWalk GuardedWalk(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, ShotLine L, Unit t, int mul, int tubes, Func<Unit, double> critOf, Ghosts after = null)
         {
             return Walked(by, w, L, t, tubes, rounds != AmmoKind.NonLethal, critOf, (g, tube, k, crit, own, holds) =>
             {
@@ -790,8 +781,8 @@ namespace NightRun.Rules
                     guards && PelletGuarded(by, w, aims, g, rounds, k, x, pct, false) > 0, k);
                 Func<int, int> shown = m => AttackMath.Told(this, g, PelletGuarded(by, w, aims, g, rounds, k, m, 100, guards), ToldTo.Front, new HitSource(by, HitFrom.Gun, false, k));
                 int plain = shown(1);
-                return new PelletWalk.Struck { After = after.Hp > 0 || holds ? after : null, Shown = plain, Sneak = x > 1 ? shown(x) : plain, Holds = OwnHurt.Leaves(this, by, g, LandedLoss(g, land), k) };
-            });
+                return new PelletWalk.Struck { After = after.Hp > 0 || holds ? after : null, Shown = plain, Sneak = x > 1 ? shown(x) : plain, Lost = g.Hp - Math.Max(0, after.Hp), Holds = OwnHurt.Leaves(this, by, g, LandedLoss(g, land), k) };
+            }, after);
         }
 
 
@@ -819,7 +810,7 @@ namespace NightRun.Rules
         }
 
 
-        private PelletWalk Walked(Unit by, WeaponSpec w, ShotLine L, Unit t, int tubes, bool passes, Func<Unit, double> critOf, Func<Unit, int, int, bool, bool, bool, PelletWalk.Struck> strike)
+        private PelletWalk Walked(Unit by, WeaponSpec w, ShotLine L, Unit t, int tubes, bool passes, Func<Unit, double> critOf, Func<Unit, int, int, bool, bool, bool, PelletWalk.Struck> strike, Ghosts after = null)
         {
             List<Unit> people = PelletPeople(L);
             Unit near = t ?? UnitAt(L.At);
@@ -833,7 +824,7 @@ namespace NightRun.Rules
             foreach (Unit u in people) if (!CanGoDown(u)) stays.Add(u.Id);
             return new PelletWalk(fell => PelletChains(closes && fell(near) ? back : L, fell), u => closes && u == near || CrouchesAt(PosOf(L, u)),
                 people, PelletCount(by, w), tubes, passes, (g, tube, k, crit, own) => strike(g, tube, k, crit, own, stays.Contains(g.Id)),
-                (u, down, past) => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), down, past)), critOf, u => OwnHurt.MarksKey(this, u), apart, !by.IsAlly);
+                (u, down, past) => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), down, past)), critOf, u => OwnHurt.MarksKey(this, u), apart, !by.IsAlly, after);
         }
     }
 }

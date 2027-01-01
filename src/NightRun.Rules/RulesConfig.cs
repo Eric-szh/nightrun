@@ -1994,6 +1994,11 @@ namespace NightRun.Rules
         public int DazzleHitPenalty = 30;
         public int DazzleYourHitBonus = 20;
 
+        public int FearHitPenalty = 15;
+        public int FearBossHitPenalty = 8;
+        public int FearRounds = 2;
+        public int FearBossRounds = 1;
+
         public int TrapCost = 1;
         public int TrapTakeCost = 1;
 
@@ -2045,13 +2050,16 @@ namespace NightRun.Rules
 
 
         public int VolleyStamina = 2;
+
+        public int SkillRepeatStamina = 2;
         public int VolleyHitPenalty = 0;
 
         public int TwinStrikeStamina = 3;
         public int TwinStrikeHitPenalty = 0;
 
-        public int CqbStamina = 3;
-        public int CqbShotBonus = 20;
+        public int CqbStamina = 2;
+        public int CqbStepCells = 1;
+        public int CqbAwayCells = 1;
 
         public int PryCost = 1;
         public int PryStamina = 2;

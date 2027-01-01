@@ -104,7 +104,7 @@ namespace NightRun
 
         private static void BakeRugs(Pix p)
         {
-            string zone = UpperZone(RoomLook);
+            string zone = Zone.Id;
             Pix rug;
             if (!_upRugPix.TryGetValue(zone, out rug)) _upRugPix[zone] = rug = ReadLook("upper_rug_" + zone + ".png");
             if (rug == null) return;

@@ -48,12 +48,7 @@ namespace NightRun
         }
 
 
-        private static bool AnyFoeInSights()
-        {
-            Unit p = _b.Player;
-            foreach (Unit u in _b.Units) if (IsButtonFoe(u) && InSights(p, u)) return true;
-            return false;
-        }
+        private static bool AnyFoeInSights() { return AnyPickable(_b.Player); }
 
 
 

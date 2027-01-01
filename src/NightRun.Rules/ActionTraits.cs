@@ -35,6 +35,8 @@ namespace NightRun.Rules
 
         public readonly bool Walks;
 
+        public readonly bool StepsIn;
+
         public readonly bool CrossesWatch;
 
 
@@ -48,11 +50,14 @@ namespace NightRun.Rules
 
         public readonly bool Quiet;
 
-        private ActionTraits(ActionType type, ActBy by, bool isGun, bool firesNow, bool walks, bool crossesWatch, CaptiveUse captives, CaptainEye captain, bool kickInside, bool quiet)
+        private ActionTraits(ActionType type, ActBy by, bool isGun, bool firesNow, bool walks, bool crossesWatch, CaptiveUse captives, CaptainEye captain, bool kickInside, bool quiet, bool stepsIn = false)
         {
             Type = type; By = by; IsGun = isGun; FiresNow = firesNow; Walks = walks; CrossesWatch = crossesWatch;
-            Captives = captives; Captain = captain; KickInside = kickInside; Quiet = quiet;
+            Captives = captives; Captain = captain; KickInside = kickInside; Quiet = quiet; StepsIn = stepsIn;
         }
+
+
+        public static bool WalksIn(BattleAction a, Unit actor) { ActionTraits k = Of(a.Type); return k.Walks || (k.StepsIn && a.Cell != actor.Pos); }
 
         public static ActionTraits Of(ActionType t) { return ByType[(int)t]; }
 
@@ -87,7 +92,7 @@ namespace NightRun.Rules
             new ActionTraits(ActionType.Dazzle, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Volley, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
             new ActionTraits(ActionType.TwinStrike, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Cqb, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.Cqb, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Blow, captain: CaptainEye.Fire, kickInside: true, quiet: false, stepsIn: true),
             new ActionTraits(ActionType.Pry, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Breathe, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Guard, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),

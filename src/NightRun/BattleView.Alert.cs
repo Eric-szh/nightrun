@@ -115,6 +115,26 @@ namespace NightRun
         }
 
 
+
+
+        private static float DrawAlertClock(RectTransform root, float cx, float top, out string clock)
+        {
+            int grace = _b.AlertGraceLeft;
+            bool red = _b.AlertTier >= 2, yellow = !red && grace > 0, boxed = red || yellow;
+            clock = AlertClockText(grace);
+            Image back = boxed ? Ui.Box(root, cx, top + 3f, 1f, 22f, red ? new Color(0.58f, 0.17f, 0.16f, 1f) : Ui.Warn) : null;
+            TextMeshProUGUI text = Ui.Text(root, cx + (boxed ? 6f : 0f), top, AlertClockMaxW, 28f, 15f, TextAlignmentOptions.Left, red ? Ui.Ink : yellow ? new Color(0.10f, 0.08f, 0.04f, 1f) : Ui.Dim, clock);
+            text.enableWordWrapping = false;
+            float w = Mathf.Min(AlertClockMaxW, Mathf.Ceil(text.GetPreferredValues(clock, 999f, 28f).x) + (boxed ? 12f : 2f));
+            if (back != null) back.rectTransform.sizeDelta = new Vector2(w, 22f);
+            text.rectTransform.sizeDelta = new Vector2(w - (boxed ? 12f : 2f) + 2f, 28f);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 11f;
+            text.fontSizeMax = 15f;
+            return w;
+        }
+
+
         private static int DrawAlertCells(RectTransform root, float barX, float y, int solid, int total, int hatchLo, int hatchHi, int flo, int fhi)
         {
 
@@ -214,16 +234,15 @@ namespace NightRun
 
 
             float barW = AlertBarW(max);
-            string clock = AlertClockText(grace);
-            bool red = tier >= 2, yellow = !red && grace > 0, boxed = red || yellow;
-            TextMeshProUGUI clockText = Ui.Text(_alertRoot, 0f, 4f, AlertClockMaxW, 28f, 15f, TextAlignmentOptions.Left, red ? Ui.Ink : yellow ? new Color(0.10f, 0.08f, 0.04f, 1f) : Ui.Dim, clock);
-            clockText.enableWordWrapping = false;
-            float clockW = Mathf.Min(AlertClockMaxW, Mathf.Ceil(clockText.GetPreferredValues(clock, 999f, 28f).x) + (boxed ? 12f : 2f));
+            bool red = tier >= 2, yellow = !red && grace > 0;
 
 
             const float left = 12f;
             float barX = left + AlertLabelW + 6f;
-            float right = barX + barW + 10f + clockW;
+            float cx = barX + barW + 10f;
+            string clock;
+            float clockW = DrawAlertClock(_alertRoot, cx, 4f, out clock);
+            float right = cx + clockW;
             float repW = reporters > 0 ? ReportersWidth(reporters) : 0f;
             if (reporters > 0) right += 10f + repW;
             DrawTaskBox(true, Mathf.Max(TaskMinW, right + 12f));
@@ -232,16 +251,6 @@ namespace NightRun
             Ui.Text(_alertRoot, left, 4f, AlertLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.alert_label")).enableWordWrapping = false;
             int hatched = DrawAlertCells(_alertRoot, barX, y, solid, total, hatchLo, hatchHi, flo, fhi);
             Ui.PonderArea(_alertRoot, left, y, barX + barW - left, AlertBarH, "bar:alert");
-
-            float cx = barX + barW + 10f;
-            if (boxed) Ui.Box(_alertRoot, cx, 7f, clockW, 22f, red ? new Color(0.58f, 0.17f, 0.16f, 1f) : Ui.Warn);
-            RectTransform crt = clockText.rectTransform;
-            crt.SetAsLastSibling();
-            crt.anchoredPosition = new Vector2(cx + (boxed ? 6f : 0f), -4f);
-            crt.sizeDelta = new Vector2(clockW - (boxed ? 12f : 2f) + 2f, 28f);
-            clockText.enableAutoSizing = true;
-            clockText.fontSizeMin = 11f;
-            clockText.fontSizeMax = 15f;
             if (reporters > 0) DrawReporters(cx + clockW + 10f, reporters, repW);
 
             DevAlertRect = new Rect(Edge + left, TopY + 7f, right - left, 28f);

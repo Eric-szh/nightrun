@@ -50,7 +50,7 @@ namespace NightRun
             for (int n = 0; pool != null && n < glows.Count; n++)
             {
                 Glow g = glows[n];
-                int sw = Mathf.RoundToInt(128 * g.Scale), sh = Mathf.RoundToInt(96 * g.Scale);
+                int sw = Mathf.RoundToInt(PoolW * g.Scale), sh = Mathf.RoundToInt(PoolH * g.Scale);
                 int x0 = g.Cx - sw / 2, y0 = g.Cy - sh / 2;
                 for (int dy = 0; dy < sh; dy++)
                 {
@@ -76,6 +76,9 @@ namespace NightRun
             return new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(c.r * (1f + kr * f)), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * (1f + kg * f)), 0, 255),
                 (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * (1f + kb * f)), 0, 255), c.a);
         }
+
+
+        private const int PoolW = 128, PoolH = 96;
 
 
         private static void BakeLight(Pix p, List<Glow> glows, Color dim)
@@ -117,10 +120,9 @@ namespace NightRun
         internal static Color SceneAmbient()
         {
             SiteDef s = SceneSite;
-            return s == null ? Color.white : Rgb(s.AmbientIn(RunSession.ZoneNow));
+            return s == null ? Color.white : Ui.Rgb(s.AmbientIn(RunSession.ZoneNow));
         }
 
-        private static Color Rgb(int v) { return new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f, 1f); }
 
 
         private static List<Lamp> SceneLamps()
@@ -135,9 +137,9 @@ namespace NightRun
                 for (int y = 0; y < g.H; y++)
                     for (int x = 0; x < g.W; x++)
                     {
-                        bool edge = d.At == "wall" && y == 0 && OpenGround(x, y);
+                        bool edge = d.At == "wall" && y == 0 && OpenGround(x, y) && Backed(d, x, -1);
                         bool here = d.At == "wall"
-                            ? x % d.Every == d.Every / 2 && (edge || IsWall(x, y) && OpenGround(x, y + 1))
+                            ? x % d.Every == d.Every / 2 && (edge || IsWall(x, y) && OpenGround(x, y + 1) && Backed(d, x, y))
                             : d.At.Length > 1 ? Placed(x, y, d.At)
                             : RoomMap != null && RoomMap.Length == g.H && x < RoomMap[y].Length && RoomMap[y][x] == d.At[0];
                         if (!here) continue;
@@ -147,6 +149,16 @@ namespace NightRun
                     }
             }
             return list;
+        }
+
+
+        private static bool Backed(SceneLight d, int x, int y)
+        {
+            Sprite s = d.Picture == null ? null : ModPicture(SceneSite.Source, d.Picture);
+            float half = s == null ? 0f : s.rect.width / 144f / 2f - 0.01f;
+            for (int at = Mathf.FloorToInt(x + 0.5f - half); at <= Mathf.FloorToInt(x + 0.5f + half); at++)
+                if (!(_b.Grid.InBounds(new Pos(at, y)) ? IsWall(at, y) : BoardScene.OutWall(at, y))) return false;
+            return true;
         }
 
 
@@ -197,7 +209,7 @@ namespace NightRun
         private static void Reaches(Glow g, float ax, float ay, Pos? own, List<Shining> into)
         {
             if (own != null && g.Own == own) return;
-            float dx = ax - g.Cx, dy = ay - (g.Cy + 8), nx = dx / (64f * g.Scale), ny = dy / (48f * g.Scale), far = Mathf.Sqrt(nx * nx + ny * ny);
+            float dx = ax - g.Cx, dy = ay - (g.Cy + 8), nx = dx / (PoolW / 2 * g.Scale), ny = dy / (PoolH / 2 * g.Scale), far = Mathf.Sqrt(nx * nx + ny * ny);
             if (far <= 1.15f && dx * dx + dy * dy >= 36f) into.Add(new Shining { Away = new Vector2(dx, dy), Far = far });
         }
         private static SceneLightsTicker _sceneTicker;
@@ -323,7 +335,7 @@ namespace NightRun
                 {
                     int other;
                     if (!phase.TryGetValue(no[j], out other) || other == mine) continue;
-                    if (Mathf.Abs(blink[i].Cx - blink[j].Cx) >= 64f * (blink[i].Scale + blink[j].Scale) || Mathf.Abs(blink[i].Cy - blink[j].Cy) >= 48f * (blink[i].Scale + blink[j].Scale)) continue;
+                    if (Mathf.Abs(blink[i].Cx - blink[j].Cx) >= PoolW / 2 * (blink[i].Scale + blink[j].Scale) || Mathf.Abs(blink[i].Cy - blink[j].Cy) >= PoolH / 2 * (blink[i].Scale + blink[j].Scale)) continue;
                     foreach (int k in new List<int>(phase.Keys)) if (phase[k] == mine) phase[k] = other;
                     mine = other;
                 }
@@ -406,7 +418,7 @@ namespace NightRun
 
         private static bool GlowRect(Glow g, Pix floor, out int x0, out int y0, out int w, out int h)
         {
-            int sw = Mathf.RoundToInt(128 * g.Scale), sh = Mathf.RoundToInt(96 * g.Scale);
+            int sw = Mathf.RoundToInt(PoolW * g.Scale), sh = Mathf.RoundToInt(PoolH * g.Scale);
             x0 = Mathf.Max(0, g.Cx - sw / 2);
             y0 = Mathf.Max(0, g.Cy - sh / 2);
             w = Mathf.Min(floor.W, g.Cx - sw / 2 + sw) - x0;

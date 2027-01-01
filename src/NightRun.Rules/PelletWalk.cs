@@ -30,6 +30,8 @@ namespace NightRun.Rules
             public Unit After;
             public int Shown, Sneak;
 
+            public int Lost;
+
             public bool Holds;
         }
 
@@ -132,7 +134,11 @@ namespace NightRun.Rules
 
         private readonly bool[] _solid;
         private readonly Told[] _told;
+
+        internal readonly Dictionary<int, double> Lost = new Dictionary<int, double>();
         private readonly List<List<Unit>> _looks = new List<List<Unit>>();
+
+        private readonly Dictionary<string, Case> _end = new Dictionary<string, Case>();
         private readonly List<Dictionary<string, int>> _lookOf = new List<Dictionary<string, int>>();
         private readonly List<Beam> _beams = new List<Beam>();
         private readonly Dictionary<string, int> _beamOf = new Dictionary<string, int>();
@@ -154,8 +160,9 @@ namespace NightRun.Rules
 
 
 
+
         internal PelletWalk(Func<Predicate<Unit>, Dictionary<string, double>> chains, Predicate<Unit> bends, List<Unit> people, int n, int tubes, bool passes,
-            Func<Unit, int, int, bool, bool, Struck> strike, Func<Unit, Func<Unit, bool>, bool, Unit> shieldOf, Func<Unit, double> critOf, Func<Unit, string> marks, bool apart = false, bool each = false)
+            Func<Unit, int, int, bool, bool, Struck> strike, Func<Unit, Func<Unit, bool>, bool, Unit> shieldOf, Func<Unit, double> critOf, Func<Unit, string> marks, bool apart = false, bool each = false, Ghosts after = null)
         {
             _marks = marks; _apart = apart; _each = each;
             _chains = chains; _people = people; _n = n; _tubes = tubes; _wide = n * tubes + 1; _passes = passes; _strike = strike; _shieldOf = shieldOf;
@@ -169,14 +176,16 @@ namespace NightRun.Rules
                 Unit u = people[i];
                 _bends[i] = bends(u);
                 _crit[i] = Math.Max(0, Math.Min(0.99, critOf(u)));
-                _solid[i] = marks(u) == null && u.Kit == null && !u.Guarding && Battle.TempOf(u) == 0 && strike(u, 0, n * tubes, true, true).After != null;
+                Unit now = after != null ? after.Of(u).Clone() : u;
+                if (now.Hp <= 0 && !after.SameAct) now = u;
+                _solid[i] = after == null && marks(u) == null && u.Kit == null && !u.Guarding && Battle.TempOf(u) == 0 && strike(u, 0, n * tubes, true, true).After != null;
                 _told[i] = new Told { Got = new double[_wide], Hurt = new double[_wide], Tubes = new Tube[tubes], Fell = new List<KeyValuePair<int, Landing>>[tubes] };
                 _looks.Add(new List<Unit>());
                 _lookOf.Add(new Dictionary<string, int>());
-                LookOf(i, u);
+                LookOf(i, now);
             }
             TallyWalk();
-            Walk();
+            Walk(after);
         }
 
 
@@ -235,12 +244,27 @@ namespace NightRun.Rules
             return Beyond(beam, -1, down);
         }
 
-        private void Walk()
+
+        private Case Start(PelletWalk before, Case was, Ghosts after)
         {
-            int all = _people.Count * _wide;
-            var start = new Case { Look = new int[_people.Count], P = 1, Got = new double[all], Hurt = new double[all], Calm = new double[2 * _people.Count], Clean = new double[_people.Count] };
-            for (int i = 0; i < _people.Count; i++) start.Got[i * _wide] = start.Calm[2 * i] = start.Clean[i] = 1;
-            var cur = new List<Case> { start };
+            var c = new Case { Look = new int[_people.Count], P = was != null ? was.P : 1, Got = new double[_people.Count * _wide], Hurt = new double[_people.Count * _wide], Calm = new double[2 * _people.Count], Clean = new double[_people.Count] };
+            for (int i = 0; i < _people.Count; i++)
+            {
+                c.Got[i * _wide] = c.Calm[2 * i] = c.Clean[i] = c.P;
+                int j = was == null ? -1 : before._people.FindIndex(u => u.Id == _people[i].Id);
+                if (j >= 0) c.Look[i] = was.Look[j] == Fallen ? Fallen : LookOf(i, before._looks[j][was.Look[j]]);
+                else if (after != null && _looks[i][0].Hp <= 0) c.Look[i] = Fallen;
+                if (c.Look[i] == Fallen) c.Down = With(c.Down, i);
+            }
+            return c;
+        }
+
+        private void Walk(Ghosts after)
+        {
+            PelletWalk before = after != null ? after.Pellets : null;
+            var cur = new List<Case>();
+            if (before == null || before._end.Count == 0) cur.Add(Start(null, null, after));
+            else foreach (Case was in before.Fold(before._end)) cur.Add(Start(before, was, after));
             for (int t = 0; t < _tubes; t++)
             {
                 var loaded = new Dictionary<string, Case>();
@@ -597,6 +621,7 @@ namespace NightRun.Rules
         {
             var l = new List<Fall>(2);
             if (k == 0) { l.Add(new Fall { W = 1, Look = was, Down = wasDown }); return l; }
+            Put(Lost, _people[taker].Id, reach * Strike(taker, was[taker], tube, k, false, taker == who).Value.Lost);
             var of = new bool[_people.Count];
             for (int i = 0; i < _people.Count; i++) of[i] = i == taker || c.Look[i] != Fallen && (Taker(i, c.Down) == taker || _apart && Taker(i, c.Down, true) == taker);
             for (int i = 0; i < 2; i++)
@@ -629,10 +654,21 @@ namespace NightRun.Rules
                 for (int g = got, m = who * _wide; g < _wide; g++, m++) { f.Got[g] += w * c.Got[m]; f.Hurt[g] += w * (c.Hurt[m] + hurt * c.Got[m]); }
                 double calm = Calm(roll, who, w);
                 f.Seen += calm * c.Calm[2 * who]; f.Avg += calm * (c.Calm[2 * who + 1] + hurt * c.Calm[2 * who]);
-                if (who == _people.Count - 1) return;
+                if (who == _people.Count - 1) { Ended(look, down, w * c.P); return; }
             }
             List<KeyValuePair<int, double>> flies = only == null ? Flies(c.Air, who, part.Front, past, down) : FlyOn(c.Air, who, part.Hits, only.Value ? part.Back : part.Front, past, down, only);
             foreach (KeyValuePair<int, double> to in flies) Add(next, c, look, down, to.Key, p * to.Value, roll, tube, last ? who + 1 : 0, who, got, hurt, hitA, hitB);
+        }
+
+
+        private void Ended(int[] look, int down, double p)
+        {
+            var key = new char[look.Length];
+            for (int i = 0; i < look.Length; i++) key[i] = (char)(look[i] + 1);
+            string s = new string(key);
+            Case d;
+            if (!_end.TryGetValue(s, out d)) _end[s] = d = new Case { Look = look, Down = down, Got = new double[0], Hurt = new double[0], Calm = new double[0], Clean = new double[0] };
+            d.P += p;
         }
 
 

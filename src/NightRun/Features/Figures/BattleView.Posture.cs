@@ -12,7 +12,7 @@ namespace NightRun
 
         private static readonly Dictionary<int, KeyValuePair<string, bool>> _fell = new Dictionary<int, KeyValuePair<string, bool>>();
 
-        private static bool Bloody(Unit u) { return u.Hp * 2 < u.MaxHp; }
+        internal static bool Bloody(Unit u) { return u.Hp * 2 < u.MaxHp; }
         private static bool Cracked(Unit u) { return Battle.ArmorMaxOf(u) > 0 && Battle.ArmorDurOf(u) <= 0; }
 
 

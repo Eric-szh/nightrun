@@ -106,7 +106,6 @@ namespace NightRun.Rules
         {
             ActionQuote no;
             if (!b.VolleyHands(actor)) return ActionQuote.No("nodual");
-            if (actor.VolleyUsed) return ActionQuote.No("used");
             int h1 = a.Hand == 1 ? 1 : 0;
             HeldItem g1 = actor.Hands[h1], g2 = actor.Hands[1 - h1];
             if (g1.Jammed || g2.Jammed) return ActionQuote.No("jammed");
@@ -124,7 +123,7 @@ namespace NightRun.Rules
         private static void PerformVolley(Battle b, Unit actor, in ActionQuote q)
         {
             Pay(actor, q);
-            actor.VolleyUsed = true;
+            SkillUsesState.Count(actor, ActionType.Volley);
             int nth = b.Attacked(actor, true);
             b.ResolveAttack(AttackSpecs.Of(b, actor, q.Plan.Do, nth));
         }
@@ -134,30 +133,38 @@ namespace NightRun.Rules
             ActionQuote no;
             int gun, blade;
             if (!b.CqbHands(actor, out gun, out blade)) return ActionQuote.No("nodual");
-            if (actor.CqbUsed) return ActionQuote.No("used");
             if (!GunReady(b, actor.Hands[gun], out no)) return no;
-            Unit t = b.Find(a.TargetId);
-            if (!Battle.Standing(t)) return ActionQuote.No("target");
-            if (!b.Grid.Adjacent(actor.Pos, t.Pos)) return ActionQuote.No("reach");
-            if (b.BipodBlocks(actor, t)) return ActionQuote.No("bipod");
+            if (b.UtilFx(actor).NoPointBlank) return ActionQuote.No("bipod");
             ActionPrice price;
             if (!CanPay(b, actor, ActionType.Cqb, -1, out price, out no)) return no;
+            Unit t = b.Find(a.TargetId);
+            if (!CanTarget(t)) return ActionQuote.No("target");
+            if (!CanWalkIn(b, actor, a, t)) return ActionQuote.No("reach");
             return ActionQuote.Yes(new ActionPlan { Do = a, Hand = gun, Hand2 = blade, Target = t }, price);
         }
 
 
-        private static void PerformCqb(Battle b, Unit actor, in ActionQuote q)
+        private static bool PerformCqb(Battle b, IActionHost h, Unit actor, in ActionQuote q)
         {
             int gun = q.Plan.Hand, blade = q.Plan.Hand2;
             Unit t = q.Plan.Target;
+            if (!WalkIn(b, h, actor, q.Plan.Do)) return false;
             Pay(actor, q);
-            actor.CqbUsed = true;
+            SkillUsesState.Count(actor, ActionType.Cqb);
+            if (!Strikes(b, actor, q.Plan.Do, t)) return true;
             int nth = b.Attacked(actor);
-            b.Emit(EventType.CqbStep, actor.Id, t.Id, 0, new Pos(blade, 0), t.Pos);
-            bool hit = b.ResolveAttack(AttackSpecs.Cut(b, actor, t, blade, nth)).MainLanded;
-            if (t.Down || b.IsOver) return;
-            b.Emit(EventType.CqbStep, actor.Id, t.Id, 1, new Pos(gun, hit ? 1 : 0), t.Pos);
-            b.ResolveAttack(AttackSpecs.Second(b, actor, gun, t, hit, nth));
+            Blow(h, () =>
+            {
+                b.Emit(EventType.CqbStep, actor.Id, t.Id, 0, new Pos(blade, 0), t.Pos);
+                bool hit = b.ResolveAttack(AttackSpecs.Cut(b, actor, t, blade, nth)).MainLanded;
+                if (!t.Down && !b.IsOver)
+                {
+                    b.Emit(EventType.CqbStep, actor.Id, t.Id, 1, new Pos(gun, 0), t.Pos);
+                    b.ResolveAttack(AttackSpecs.Second(b, actor, gun, t, nth));
+                }
+                if (hit && !b.IsOver) ApLedger.GiveSteps(b, actor, b.Cfg.CqbAwayCells, ApWhy.Cqb);
+            });
+            return true;
         }
 
 

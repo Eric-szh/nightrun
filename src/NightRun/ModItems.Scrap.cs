@@ -10,7 +10,7 @@ namespace NightRun
 
     internal static partial class ModItems
     {
-        private const string GunPartId = "gun_part", ScrapMetalId = "scrap_metal";
+        private const string GunPartId = "gun_part", ScrapMetalId = TurretRepair.ScrapId;
 
         public static void RegisterScrap()
         {

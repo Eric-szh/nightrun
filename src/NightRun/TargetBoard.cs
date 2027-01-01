@@ -338,7 +338,7 @@ namespace NightRun
                 string title = d.Source == ModApi.Id ? Loc.T(TonightPrefix + "news_" + newsId.ToLowerInvariant()) : NewsTitle(newsId);
                 if (title != null) tip += "\n" + Loc.T("nightrun.board.tonight_cause_news", title);
             }
-            if (d.Source != ModApi.Id) tip += "\n" + Loc.T("nightrun.tip.panel_source", ModText.SourceName(d.Source));
+            if (d.Source != ModApi.Id) tip += "\n" + ModText.FromLine(d.Source);
             return tip;
         }
 
@@ -1190,7 +1190,7 @@ namespace NightRun
             var c = new Vector3[4];
             ((RectTransform)board).GetWorldCorners(c);
             Canvas canvas = board.GetComponentInParent<Canvas>();
-            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(canvas);
             Vector2 tl = RectTransformUtility.WorldToScreenPoint(cam, c[1]), br = RectTransformUtility.WorldToScreenPoint(cam, c[3]);
             float sh = Screen.height;
             string s = "目标板外框 x " + Mathf.Round(tl.x) + "–" + Mathf.Round(br.x) + "、y " + Mathf.Round(sh - tl.y) + "–" + Mathf.Round(sh - br.y) + "（屏幕 " + Screen.width + "×" + Screen.height + "）";
@@ -1200,7 +1200,7 @@ namespace NightRun
                 var bc = new Vector3[4];
                 bag.rectTransform.GetWorldCorners(bc);
                 Canvas bcv = bag.rectTransform.GetComponentInParent<Canvas>();
-                Camera bcam = bcv != null && bcv.renderMode != RenderMode.ScreenSpaceOverlay ? bcv.worldCamera : null;
+                Camera bcam = WindowArea.CamOf(bcv);
                 float bagTop = sh - RectTransformUtility.WorldToScreenPoint(bcam, bc[1]).y;
                 s += "；背包窗口顶边 y " + Mathf.Round(bagTop);
                 clear = (BagDock.Current == BagDock.Mode.Collapsed || sh - br.y <= bagTop + 0.5f) && sh - tl.y >= 0f;

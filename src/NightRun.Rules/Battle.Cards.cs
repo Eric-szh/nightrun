@@ -283,6 +283,9 @@ namespace NightRun.Rules
         }
 
 
+        private Func<Pos, bool> StandWalls(Unit u, Unit target, Pos playerAt) { return this.WallsAt(u, FearState.YouAt(this, target, playerAt), BlockedFor(target, playerAt)); }
+
+
         private Func<Pos, bool> BlockedFor(Unit target, Pos playerAt)
         {
             if (playerAt == target.Pos) return _occupied;
@@ -338,7 +341,7 @@ namespace NightRun.Rules
             Unit ign = MovedAway(TargetFor(u), playerAt);
             bool minHit = u.Intent.MinHit;
             string gwhy;
-            return q => CanShoot(u, q, playerAt, ign) && PelletsReach(u, q, playerAt) && (!u.Gun.Weapon.Grenade || GrenadeReach(q, playerAt, u.Gun.Rounds, out gwhy)) && (!minHit || EnemyShotChance(u, q, playerAt, 0) >= Cfg.EnemyLowHitPct);
+            return q => CanShoot(u, q, playerAt, ign) && (!u.Gun.Weapon.Grenade || GrenadeReach(q, playerAt, u.Gun.Rounds, out gwhy)) && (!minHit || EnemyShotChance(u, q, playerAt, 0) >= Cfg.EnemyLowHitPct);
         }
 
 
@@ -347,7 +350,7 @@ namespace NightRun.Rules
 
         internal StopArea StopCells(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt)
         {
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), move, null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, TargetFor(u), playerAt), move, null);
             EnemyBand.Mask(this, u, dist);
             return new StopArea(Grid, dist, half, from, toward);
         }
@@ -853,12 +856,12 @@ namespace NightRun.Rules
             Pos at = p.Pos;
             DeckDef def = u.Cards != null ? DeckDefOf(u.Cards.Deck) : null;
             DeckAim aim = def != null ? def.Aim : DeckAim.Melee;
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(p, at)), MoveOf(u), null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, p, at), MoveOf(u), null);
             for (int i = 0; i < dist.Length; i++)
             {
                 if (dist[i] < 0) continue;
                 Pos q = Grid.At(i);
-                if (aim == DeckAim.Shotgun ? ShotgunFan(u, q, at).Contains(at) && PelletsReach(u, q, at) && CanShoot(u, q, at) : aim == DeckAim.Gun ? CanShoot(u, q, at) : Grid.Adjacent(q, at)) return true;
+                if (aim == DeckAim.Shotgun ? ShotgunFan(u, q, at).Contains(at) && CanShoot(u, q, at) : aim == DeckAim.Gun ? CanShoot(u, q, at) : Grid.Adjacent(q, at)) return true;
             }
             return false;
         }
@@ -893,7 +896,7 @@ namespace NightRun.Rules
                 case CardMode.Zone:
                     if (k == CardKind.ScavJunk && JunkCells(u.Pos, p.Pos).Count == 0) return false;
 
-                    if (k == CardKind.ShotgunBlast && (!CanShoot(u, u.Pos, p.Pos) || !ShotgunFan(u, u.Pos, p.Pos).Contains(p.Pos) || !PelletsReach(u, u.Pos, p.Pos))) return false;
+                    if (k == CardKind.ShotgunBlast && (!CanShoot(u, u.Pos, p.Pos) || !ShotgunFan(u, u.Pos, p.Pos).Contains(p.Pos))) return false;
 
                     if (k == CardKind.Volley && !CanShoot(u, u.Pos, p.Pos)) return false;
                     break;
@@ -901,7 +904,7 @@ namespace NightRun.Rules
                     if (UltimateBusy(u)) return false;
                     if (k == CardKind.Spray && (u.Gun == null || u.Gun.Loaded + u.SpareMags * u.Gun.Weapon.Magazine < Cfg.CardSprayNeed)) return false;
                     if (k == CardKind.ShotgunDouble && (u.Gun == null || u.Gun.Loaded + u.SpareMags * u.Gun.Weapon.Magazine < Math.Max(1, c.Shots))) return false;
-                    if (k == CardKind.ShotgunDouble && !PelletsReach(u, u.Pos, p.Pos)) return false;
+                    if (k == CardKind.ShotgunDouble && !CanShoot(u, u.Pos, p.Pos)) return false;
                     break;
                 case CardMode.Still:
                     if (k == CardKind.ScavTruce && p.Items[(int)ItemKind.Food] <= 0 && p.Items[(int)ItemKind.Water] <= 0) return false;
@@ -947,6 +950,7 @@ namespace NightRun.Rules
             if (from == to) return false;
             dir = DirUtil.Toward(from, to, Dir.Right);
             Pos v = DirUtil.ToVec(dir);
+            if (FearState.Shies(this, u, from, from + v)) return false;
             int gap = 0;
             for (Pos c = from + v; c != to; c = c + v)
             {
@@ -1067,21 +1071,10 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        internal bool PelletsReach(Unit u, Pos stand, Pos at)
-        {
-            WeaponSpec w = u.Gun != null ? u.Gun.Weapon : null;
-            if (w == null || !w.Shotgun || u.Intent.Card == CardKind.ShotgunSlug) return true;
-            return Grid.RangeCells(ShotOrigin(u, stand, at, MovedAway(TargetFor(u), at)), at) <= w.RangeMax;
-        }
-
-
         private bool SeesButShort(Unit u, int[] dist, Pos playerAt, Unit ign)
         {
             for (int i = 0; i < dist.Length; i++)
-                if (dist[i] >= 0 && ShotSees(u, Grid.At(i), playerAt, ign) && !(CanShoot(u, Grid.At(i), playerAt, ign) && PelletsReach(u, Grid.At(i), playerAt))) return true;
+                if (dist[i] >= 0 && ShotSees(u, Grid.At(i), playerAt, ign) && !CanShoot(u, Grid.At(i), playerAt, ign)) return true;
             return false;
         }
 
@@ -1498,10 +1491,10 @@ namespace NightRun.Rules
 
         private void StepToFire(Unit u, Unit t, int cells)
         {
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(t, t.Pos)), cells, null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, t, t.Pos), cells, null);
             Pos spot;
             Pos toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : t.Pos;
-            Func<Pos, bool> ok = q => q != u.Intent.From && CanShoot(u, q, t.Pos) && PelletsReach(u, q, t.Pos);
+            Func<Pos, bool> ok = q => q != u.Intent.From && CanShoot(u, q, t.Pos);
             if (PickSpot(u, dist, u.Intent.From, toward, Cfg.CardConeGun, t.Pos, q => ok(q) && InOptimalRange(u, q, t.Pos), false, out spot)
                 || !(InOptimalRange(u, u.Pos, t.Pos) && CanShoot(u, u.Pos, t.Pos)) && PickSpot(u, dist, u.Intent.From, toward, Cfg.CardConeGun, t.Pos, ok, false, out spot))
                 EnemyMoveToward(u, spot, cells);
@@ -1614,7 +1607,7 @@ namespace NightRun.Rules
 
 
 
-            inside.RemoveAll(t => !CanShoot(u, u.Pos, t.Pos) || c.Kind == CardKind.ShotgunBlast && !PelletsReach(u, u.Pos, t.Pos));
+            inside.RemoveAll(t => !CanShoot(u, u.Pos, t.Pos));
             if (inside.Count > 0) p = inside[0];
             u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
             if (inside.Count == 0) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, p.Pos); return; }
@@ -1708,7 +1701,7 @@ namespace NightRun.Rules
                     case CardKind.CartelGunDrug:
                         if (LostAim(u, p)) return;
                         u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-                        if (!CanShoot(u, u.Pos, p.Pos) || !PelletsReach(u, u.Pos, p.Pos)) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, p.Pos); return; }
+                        if (!CanShoot(u, u.Pos, p.Pos)) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, p.Pos); return; }
                         EnemyShoot(u, Math.Max(1, c.Shots));
                         return;
                 }
@@ -1792,10 +1785,9 @@ namespace NightRun.Rules
                 case IntentKind.Charge: return IntentCells(u).Contains(at);
                 case IntentKind.Zone:
                     if (!ZoneCells(u).Contains(at)) return false;
-                    if (u.Intent.Card == CardKind.ShotgunBlast && !PelletsReach(u, u.Pos, at)) return false;
                     return u.Intent.Card == CardKind.Volley || u.Intent.Card == CardKind.ShotgunBlast || u.Intent.Card == CardKind.GunBand ? CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at)) : CanSee(u.Pos, at);
                 case IntentKind.Unleash:
-                    if (u.Intent.Card == CardKind.CartelGunDrug) return CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at)) && PelletsReach(u, u.Pos, at);
+                    if (u.Intent.Card == CardKind.CartelGunDrug) return CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at));
                     return WindUpCells(u).Contains(at);
             }
             return false;

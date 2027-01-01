@@ -14,6 +14,8 @@ namespace NightRun
     {
 
         private static FigureBook _figureBook;
+
+        private static FigureBook Book { get { return _figureBook ?? (_figureBook = new FigureBook()); } }
         private static readonly Dictionary<string, FigureParts> _figureParts = new Dictionary<string, FigureParts>(StringComparer.Ordinal);
         private static readonly Dictionary<string, FigureItem> _figureItems = new Dictionary<string, FigureItem>(StringComparer.Ordinal);
         private static readonly Dictionary<string, FigureLook> _figureLooks = new Dictionary<string, FigureLook>(StringComparer.Ordinal);
@@ -92,11 +94,11 @@ namespace NightRun
             string item, cls, item2, cls2;
             bool left;
             Holding(b, u, out item, out cls, out item2, out cls2, out left);
-            bool plate = MercPlated(u), gun = cls == "pistol" || Looks.TwoHandedClass(cls), calm = Packs.Neutral(u);
+            bool plate = MercPlated(u), gun = Looks.GunClassName(cls), calm = Packs.Neutral(u);
             string sig = item + "|" + cls + "|" + item2 + "|" + left + "|" + calm + "|" + plate + "|" + (u.IsAlly ? FoePicture(u) : null);
             if (sig == was.Sig) return was;
             string id = u.Down && was.Id != null ? was.Id : FigureBook.Ask(b, u, body, gun, cls, plate);
-            if (id != null && calm && _figureBook?.Body(id)?.Carry != null) item = CarryItem + id;
+            if (id != null && calm && Book.Body(id)?.Carry != null) item = CarryItem + id;
             return new FigureMemo { Sig = sig, Id = id, Look = id != null ? LookFor(id, item, cls, item2, cls2, left) : null };
         }
 
@@ -105,10 +107,9 @@ namespace NightRun
             string key = id + "|" + item + "|" + cls + "|" + item2 + "|" + left;
             FigureLook l;
             if (_figureLooks.TryGetValue(key, out l)) return l;
-            if (_figureBook == null) _figureBook = new FigureBook();
             FigureParts parts = PartsOf(id);
             if (parts != null)
-                try { l = new FigureLook(_figureBook, parts, ItemFor(item, cls), ItemFor(item2, cls2), left, cls == "smg"); }
+                try { l = new FigureLook(Book, parts, ItemFor(item, cls), ItemFor(item2, cls2), left, cls == "smg"); }
                 catch (FormatException e) { FigureBook.Told(id, e.Message + "，不画会动的"); }
             return _figureLooks[key] = l;
         }
@@ -118,12 +119,13 @@ namespace NightRun
         {
             FigureParts p;
             if (_figureParts.TryGetValue(id, out p)) return p;
-            BodyDef body = _figureBook.Body(id);
+            BodyDef body = Book.Body(id);
             if (body == null) return _figureParts[id] = null;
-            try { p = new FigureParts(body, _figureBook.Skeleton(body), SheetOf); }
+            try { p = new FigureParts(body, Book.Skeleton(body), SheetOf); }
             catch (FormatException e)
             {
                 FigureBook.Told(id, e.Message + (body.Like == id ? "" : "，照 " + body.Like + " 画"));
+                _figureParts[id] = null;
                 if (body.Like != id) p = PartsOf(body.Like);
             }
             return _figureParts[id] = p;
@@ -154,8 +156,8 @@ namespace NightRun
                 WeaponSpec w = b.WeaponInHand(u, h);
                 return w == null || w.Class == WeaponClass.Unarmed ? -1 : w.IsGun ? 2 : 1;
             }, out main, out two);
-            if (main >= 0) { WeaponSpec w = b.WeaponInHand(u, main); item = w.Id; cls = w.IsGun ? GunClass(u.Hands[main]) : MeleeClass(w.Class); left = main == 0; }
-            if (two >= 0) { WeaponSpec w = b.WeaponInHand(u, two); item2 = w.Id; cls2 = w.IsGun ? GunClass(u.Hands[two]) : MeleeClass(w.Class); }
+            if (main >= 0) { WeaponSpec w = b.WeaponInHand(u, main); item = w.Id; cls = w.IsGun ? GunClass(u.Hands[main]) : Looks.MeleeClassName(w.Class); left = main == 0; }
+            if (two >= 0) { WeaponSpec w = b.WeaponInHand(u, two); item2 = w.Id; cls2 = w.IsGun ? GunClass(u.Hands[two]) : Looks.MeleeClassName(w.Class); }
         }
 
 
@@ -165,7 +167,7 @@ namespace NightRun
             string key = item + "|" + cls;
             FigureItem f;
             if (_figureItems.TryGetValue(key, out f)) return f;
-            if (item.StartsWith(CarryItem, StringComparison.Ordinal)) return _figureItems[key] = Carried(_figureBook.Body(item.Substring(CarryItem.Length)), key);
+            if (item.StartsWith(CarryItem, StringComparison.Ordinal)) return _figureItems[key] = Carried(Book.Body(item.Substring(CarryItem.Length)), key);
             if (item == CrateItem) return _figureItems[key] = HeldPicture.ForBox(SheetOf(CratePicture), key);
             Pix p = ItemPix(item);
             if (p != null) f = HeldPicture.ForFigure(p, cls, _b != null ? _b.Guns.Table.HoldOf(item) : null, null);
@@ -214,8 +216,15 @@ namespace NightRun
 
         private static void Stance(FigureLook look, Unit u, float px, float py, float cell, out Vector2 foot, out float unit)
         {
+            Stance(look, px, py, cell, out foot, out unit);
+            unit *= GrowScale(u);
+        }
+
+
+        private static void Stance(FigureLook look, float px, float py, float cell, out Vector2 foot, out float unit)
+        {
             float one = cell / FigureLook.CellPixels;
-            unit = one * look.Scale * GrowScale(u);
+            unit = one * look.Scale;
             foot = new Vector2(px + cell / 2f, py + cell - FigureLook.Sole * one);
         }
 
@@ -246,14 +255,21 @@ namespace NightRun
         }
 
 
+        private static void WithHeldItems(HeldItem[] hands, Action<Func<int, GameItem>> use)
+        {
+            GameItem[] held = Array.ConvertAll(hands, h => h != null && h.Weapon != null ? DirectoryMaster.Item(h.Weapon.Id, false) : null);
+            use(h => held[h]);
+            foreach (GameItem g in held) if (g != null) g.Destroy();
+        }
+
+
         internal static FigureLook PonderLook(Battle b, Unit u)
         {
             using var shown = PlayScreen.Show(b);
             if (u.Id == Battle.HeroId)
             {
-                GameItem[] held = Array.ConvertAll(u.Hands, h => h != null && h.Weapon != null ? DirectoryMaster.Item(h.Weapon.Id, false) : null);
-                FigureLook hero = HeroFigure(u.Hands, h => held[h], LookOf(b, u), Bloody(u), Cracked(u));
-                foreach (GameItem g in held) if (g != null) g.Destroy();
+                FigureLook hero = null;
+                WithHeldItems(u.Hands, item => hero = HeroFigure(u.Hands, item, LookOf(b, u), Bloody(u), Cracked(u)));
                 return hero;
             }
             AllyValue body = BodyFor(b, u);

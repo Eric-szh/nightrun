@@ -176,7 +176,7 @@ namespace NightRun.Rules
             Step("sprint", "sprint", c => c.U.SprintMoves = 0),
             Step("calibrate", "calibrate", c => { c.U.CalibratedId = 0; c.U.CalibratedGun = null; }),
             Step("free", "ergo", c => { c.U.FreeAimsUsed = 0; c.U.FreeReloadsUsed = 0; }),
-            Step("once", "volley", c => { c.U.VolleyUsed = false; c.U.CqbUsed = false; c.U.ChargeUsed = false; }),
+            Step("once", "charge", c => c.U.ChargeUsed = false),
             Core("core.pain.ap", c => { if (PainLevels.Of(c.U.Pain, c.B.Cfg) >= PainTier.Severe) ApLedger.Adjust(c.B, c.U, -c.B.Cfg.PainSevereApLoss, 0, 0, ApWhy.Pain); }),
             Step("needs", "needs", c => c.B.NeedsRoundStart(c.U)),
             Step("cards.gun", "hardcards", c => c.B.HardGunRoundStart(c.U)),
@@ -234,6 +234,7 @@ namespace NightRun.Rules
 
 
         public readonly Moment<BattleCtx> FoeStart = new Moment<BattleCtx>("FoeStart", false,
+            Step("fear.start", "fear", c => FearState.Turn(c.U)),
             Core("core.dodge", c => c.U.DodgesTaken = 0),
             End<BleedState>("bleed.foe"),
             Core("core.alive", c => c.Stop = c.B.IsOver || c.U.Down));
@@ -245,7 +246,8 @@ namespace NightRun.Rules
             Step("watch", "watch", c => { Unit w = c.B.WatcherFor(c.U); if (w != null) c.B.React(w, c.U); }),
             Step("snipe", "snipe", c => { if (!c.B.IsOver && !c.U.Down) c.B.SnipeAtStart(c.U); }),
             Core("core.alive", c => c.Stop = c.B.IsOver || c.U.Down),
-            Step("suppress.due", "suppress", c => SuppressedState.Mark(c.U)));
+            Step("suppress.due", "suppress", c => SuppressedState.Mark(c.U)),
+            Step("fear.acts", "fear", c => FearState.Turn(c.U)));
 
 
         public readonly Moment<BattleCtx> Acted = new Moment<BattleCtx>("Acted", false,
@@ -268,6 +270,8 @@ namespace NightRun.Rules
             Step("guard.round", "together", c => Packs.Look(c.B)),
             End<DazzledState>("dazzle.end"),
             End<NonShotState>("nonshot.end"),
+            End<SkillUsesState>("skilluses.end"),
+            End<FearState>("fear.end"),
             End<AttackBreakState>("attackbreak.end"),
             End<HookedState>("cane.end"),
             Step("wounds", "wounds", c => { foreach (Unit u in c.B.Units) if (!u.IsAlly) u.Wounds = null; }),
@@ -353,6 +357,13 @@ namespace NightRun.Rules
         public readonly Moment<BattleCtx> Hurt = new Moment<BattleCtx>("Hurt", false);
 
 
+
+        public readonly Moment<BattleCtx> Struck = new Moment<BattleCtx>("Struck", false);
+
+
+        public readonly Moment<BattleCtx> Dodged = new Moment<BattleCtx>("Dodged", false);
+
+
         public readonly Moment<BattleCtx> Cleared = new Moment<BattleCtx>("Cleared", false);
 
 
@@ -381,7 +392,7 @@ namespace NightRun.Rules
             {
                 RoundStart = With(RoundStart, steps); TurnStart = With(TurnStart, steps); TurnEnd = With(TurnEnd, steps); Acting = With(Acting, steps); Acted = With(Acted, steps);
                 RoundEnd = With(RoundEnd, steps); UnitEnd = With(UnitEnd, steps); Stepped = With(Stepped, steps); BeforeDown = With(BeforeDown, steps); Downed = With(Downed, steps.FindAll(s => s.Who == null)); CardPlayed = With(CardPlayed, steps);
-                Fired = With(Fired, steps); Reloaded = With(Reloaded, steps); Hurt = With(Hurt, steps); Cleared = With(Cleared, steps); Dropped = With(Dropped, steps);
+                Fired = With(Fired, steps); Reloaded = With(Reloaded, steps); Hurt = With(Hurt, steps); Struck = With(Struck, steps); Dodged = With(Dodged, steps); Cleared = With(Cleared, steps); Dropped = With(Dropped, steps);
                 List<ModStep> fallen = steps.FindAll(s => s.Moment == ModStep.Downed && s.Who != null);
                 if (fallen.Count > 0)
                 {
@@ -390,7 +401,7 @@ namespace NightRun.Rules
                     AllyDowned = new Moment<BattleCtx>(AllyDowned.Id, false, all.ToArray());
                 }
             }
-            All = new[] { RoundStart, Planning, TurnStart, TurnEnd, FoeStart, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Cleared, Dropped, AllyDowned, Noticed, RoomIn, RoomOut };
+            All = new[] { RoundStart, Planning, TurnStart, TurnEnd, FoeStart, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Struck, Dodged, Cleared, Dropped, AllyDowned, Noticed, RoomIn, RoomOut };
             foreach (Moment<BattleCtx> m in new[] { Stepped, BeforeDown })
                 foreach (MomentStep<BattleCtx> s in m.Steps)
                     if (s.Look == null) throw new InvalidOperationException("时机 " + m.Id + " 的 " + s.Id + " 没写 Look");

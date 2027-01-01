@@ -19,7 +19,7 @@ namespace NightRun.Rules
             if (e.Victim == null) return high;
             Unit last = e.Pierced == null ? null : e.Pierced.FindLast(s => s.Odds > 0).U, on = last ?? e.Victim;
             Touch t = f.Ts.Find(x => x.U == on);
-            return Within(high, t.Box ? b.Cfg.BoxHeight : 0, t.Top, f.Aimed.Part);
+            return Within(high, t.Box ? t.Shade : 0, t.Top, f.Aimed.Part);
         }
 
 
@@ -33,19 +33,20 @@ namespace NightRun.Rules
         }
 
 
-        internal static double On(Battle b, Unit shooter, Unit on, Pos at, bool hit, int n)
+        internal static double On(Battle b, Unit shooter, WeaponSpec w, Unit on, Pos at, bool hit, int n)
         {
             double q = PartAt(b, shooter, at, n);
-            return hit ? q * Top(b, on, at) : Top(b, on, at) + 0.5 * q;
+            double top = Top(b, shooter, w, on, at);
+            return hit ? q * top : top + 0.5 * q;
         }
 
 
-        internal static double Past(Battle b, Unit shooter, Unit on, Pos from, Pos at, double flown, int n) { return Carry(b, PartAt(b, shooter, at, n) * Top(b, on, at), Battle.Dist(from, at), flown); }
+        internal static double Past(Battle b, Unit shooter, WeaponSpec w, Unit on, Pos from, Pos at, double flown, int n) { return Carry(b, PartAt(b, shooter, at, n) * Top(b, shooter, w, on, at), Battle.Dist(from, at), flown); }
 
 
         private static double Carry(Battle b, double high, double at, double end) { return b.Cfg.MuzzleHeight + (high - b.Cfg.MuzzleHeight) * end / at; }
 
-        private static double Top(Battle b, Unit on, Pos at) { return b.SizeOf(on).Tall(b.CrouchesAt(at)); }
+        private static double Top(Battle b, Unit shooter, WeaponSpec w, Unit on, Pos at) { return b.SizeOf(on).Tall(b.BoxesCover(shooter, w, shooter.Pos, at).Count > 0); }
 
 
         private static double Within(double high, double lo, double hi, double part)

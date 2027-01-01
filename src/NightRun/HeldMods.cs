@@ -63,9 +63,9 @@ namespace NightRun
                 }
                 var o = new Pix(x1 - x0, y1 - y0);
                 gunX = -x0; gunY = -y0;
-                for (int i = 0; i < under; i++) Blit(o, parts[i].Key, parts[i].Value.x - x0, parts[i].Value.y - y0);
-                Blit(o, gun, gunX, gunY);
-                for (int i = under; i < parts.Count; i++) Blit(o, parts[i].Key, parts[i].Value.x - x0, parts[i].Value.y - y0);
+                for (int i = 0; i < under; i++) o.Lay(parts[i].Key, parts[i].Value.x - x0, parts[i].Value.y - y0);
+                o.Lay(gun, gunX, gunY);
+                for (int i = under; i < parts.Count; i++) o.Lay(parts[i].Key, parts[i].Value.x - x0, parts[i].Value.y - y0);
                 return o;
             }
         }
@@ -114,13 +114,6 @@ namespace NightRun
             OwnMagDef own = OwnMags.Find(mod.identifier);
             if (own != null) return own.Id != OwnMags.Belt && OwnGuns.Find(gun.identifier) != null;
             return gun.identifier == "stinger_smg" && mod.identifier.StartsWith("mag_22", StringComparison.Ordinal);
-        }
-
-        private static void Blit(Pix dst, Pix src, int ox, int oy)
-        {
-            for (int y = 0; y < src.H; y++)
-                for (int x = 0; x < src.W; x++)
-                    if (dst.In(ox + x, oy + y)) dst.Set(ox + x, oy + y, Pix.Over(dst.Get(ox + x, oy + y), src.Get(x, y)));
         }
     }
 }

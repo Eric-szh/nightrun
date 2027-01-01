@@ -706,10 +706,10 @@ namespace NightRun
         {
             Vector2 box = Box(cell, big);
             float w = box.x, h = box.y;
-            TMPro.TextMeshProUGUI t = Ui.Text(layer, 0f, 0f, w, h, ShotArt.FloatSize(cell, big), TMPro.TextAlignmentOptions.Center, color, "<b>" + text + "</b>");
+            TMPro.TextMeshProUGUI t = Ui.Text(layer, 0f, 0f, w, h, ShotArt.FloatSize(cell, big), TMPro.TextAlignmentOptions.Center, color, text);
+            ShotArt.FloatEdge(t);
             Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
             tw = Mathf.Min(w, pref.x); th = Mathf.Min(h * 2f, pref.y);
-            ShotArt.FloatEdge(t);
             return t;
         }
 
@@ -875,9 +875,8 @@ namespace NightRun
             }
             else
             {
-                TMPro.TextMeshProUGUI t = Ui.Text(layer, x - w, y, w * 3f, h, Mathf.Max(18f, h), TMPro.TextAlignmentOptions.Center, Yellow, "<b>!</b>");
-                t.outlineWidth = 0.3f;
-                t.outlineColor = new Color32(30, 27, 33, 255);
+                TMPro.TextMeshProUGUI t = Ui.Text(layer, x - w, y, w * 3f, h, Mathf.Max(18f, h), TMPro.TextAlignmentOptions.Center, Yellow, "!");
+                ShotArt.FloatEdge(t);
                 g = t;
             }
             Exclaim e = g.gameObject.AddComponent<Exclaim>();

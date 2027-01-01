@@ -26,7 +26,7 @@ namespace NightRun
             public override string Refusal(GameItem dragged, GameItem target)
             {
                 if (RunSession.Fighting) return Loc.T("nightrun.tip.drag_repair_fighting", DragRules.Name(target));
-                if (!InShop) return Loc.T("nightrun.tip.drag_repair_shop", DragRules.Name(target));
+                if (!RepairableHere) return Loc.T("nightrun.tip.drag_repair_rest", DragRules.Name(target));
                 if (!NeedsRepair(target)) return Loc.T("nightrun.tip.drag_repair_full", DragRules.Name(target));
                 return null;
             }
@@ -36,7 +36,7 @@ namespace NightRun
         private static bool IsRepairable(GameItem item) { return item != null && (GearWindow.IsPlate(item) || GearWindow.IsVest(item)); }
 
 
-        private static bool InShop { get { return !RunSession.Active && !RunSession.Fighting; } }
+        private static bool RepairableHere { get { return !RunSession.Fighting && (!RunSession.Active || RunSession.AtRest); } }
 
 
         public static bool NeedsRepair(GameItem item)
@@ -48,14 +48,14 @@ namespace NightRun
 
         public static bool CanRepair(GameItem ingot, GameItem target)
         {
-            return ingot != null && target != null && ingot != target && ingot.identifier == IngotId && IsRepairable(target) && InShop && NeedsRepair(target);
+            return ingot != null && target != null && ingot != target && ingot.identifier == IngotId && IsRepairable(target) && RepairableHere && NeedsRepair(target);
         }
 
         private static string WhyNot(GameItem target)
         {
             RulesConfig cfg = RunSession.Config;
             string dur = target.identifier + " 耐久 " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg);
-            if (!InShop) return "这时候不能修（" + (RunSession.Fighting ? "战斗中" : "夜行途中，只在店里修") + "），" + dur;
+            if (!RepairableHere) return "这时候不能修（" + (RunSession.Fighting ? "战斗中" : "夜行途中，只在休整房修") + "），" + dur;
             if (!NeedsRepair(target)) return "已经是满的，" + dur;
             return "原因不明（" + dur + "）";
         }
@@ -72,14 +72,16 @@ namespace NightRun
             ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
             int have = DragRules.UseOne(ingot);
             ProbeLog.Line("[修护甲板] 金属锭修" + target.identifier + "：耐久 " + was + "/" + wasMax + " → " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg)
-                + "，锭用掉一块（原有 " + have + " 块）");
+                + "，锭用掉一块（原有 " + have + " 块）" + (RunSession.Active ? "，在休整房" : "，在店里"));
+
+            if (RunSession.Active && GearWindow.ArmorPieceItems().Contains(target)) RunSession.RereadArmorBetweenRooms("休整房里用金属锭修了身上的护甲");
             return true;
         }
 
 
         public static void Tip(TipSink b, GameItem item)
         {
-            if (b == null || !IsRepairable(item) || !InShop) return;
+            if (b == null || !IsRepairable(item) || !RepairableHere) return;
             if (DragRules.Attach(item)) ProbeLog.Line("[修护甲板] 提示框读到没套回调的 " + item.identifier + "，当场补上");
             if (NeedsRepair(item)) b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
             else b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);

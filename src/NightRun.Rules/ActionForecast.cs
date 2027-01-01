@@ -169,6 +169,12 @@ namespace NightRun.Rules
 
         internal readonly Ghosts Ghosts = new Ghosts();
 
+
+
+
+
+        public Dictionary<int, double> PelletLost { get { return Ghosts.PelletLost; } }
+
         public ActionForecast(ActionQuote quote) { Quote = quote; }
     }
 
@@ -240,15 +246,6 @@ namespace NightRun.Rules
                     BandWounds(b, f, by, from);
                     break;
                 }
-                case ActionType.Cqb:
-                    Tell(b, f, AttackSpecs.Cut(b, by, p.Target, p.Hand2, nth), 1);
-                    for (int hit = 0; hit < 2; hit++)
-                    {
-                        AttackSpec s = AttackSpecs.Second(b, by, p.Hand, p.Target, hit == 1, nth);
-                        f.Guns.Add(b.GunCard(s.Hits(b.Cfg), p.Hand, p.Target, -s.Hit));
-                        if (hit == 0) Tell(b, f, s, 2);
-                    }
-                    break;
                 case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.PowerShock:
                 {
                     bool light = a.Type == ActionType.LightMelee, knock = a.Type == ActionType.KnockMelee, power = a.Type == ActionType.PowerShock;
@@ -259,7 +256,7 @@ namespace NightRun.Rules
                     Tell(b, f, AttackSpecs.Twin(b, by, p.Target, p.Hand, nth), 1);
                     Tell(b, f, AttackSpecs.Twin(b, by, p.Target2, p.Hand2, nth), 2);
                     break;
-                case ActionType.Charge: Charge(b, f, a, nth); break;
+                case ActionType.Charge: case ActionType.Cqb: WalkIn(b, f, p, nth); break;
                 case ActionType.Zap: Tell(b, f, AttackSpecs.Zap(b, by, p.Target, a.Hand, nth), 1); break;
                 case ActionType.HandShot: Tell(b, f, AttackSpecs.HandShot(b, by, p.Target, nth), 1); break;
                 case ActionType.Pry:
@@ -301,17 +298,19 @@ namespace NightRun.Rules
         }
 
 
-        private static void Charge(Battle b, ActionForecast f, BattleAction a, int nth)
+        private static void WalkIn(Battle b, ActionForecast f, ActionPlan p, int nth)
         {
-            Battle sim = b.Clone(1UL, true);
-            Unit by = sim.ActorOf(a), t = sim.Find(a.TargetId);
-            if (by == null || t == null) return;
-            WeaponSpec w = sim.WeaponInHand(by, a.Hand);
-            int dmgPct = sim.ChargeDamagePct(by.Pos, t.Pos);
-            ((IActionHost)sim).WalkTo(by, a.Cell, sim.ChargeCellsOf(by), t.Id);
-            if (!ActionDesk.ChargeStrikes(sim, by, w, t)) return;
+            BattleAction a = p.Do;
+            int dmgPct = b.ChargeDamagePct(b.ActorOf(a).Pos, b.Find(a.TargetId).Pos);
+            Unit by, t;
+            Battle sim = b.WalkedIn(a, out by, out t);
+            if (sim == null || !ActionDesk.Strikes(sim, by, a, t)) return;
             ((IActionHost)sim).StandCaptives();
-            Tell(sim, f, AttackSpecs.Charge(sim, by, w, t, a.Hand, dmgPct, nth), 1);
+            if (a.Type == ActionType.Charge) { Tell(sim, f, AttackSpecs.Charge(sim, by, sim.WeaponInHand(by, a.Hand), t, a.Hand, dmgPct, nth), 1); return; }
+            Tell(sim, f, AttackSpecs.Cut(sim, by, t, p.Hand2, nth), 1);
+            AttackSpec s = AttackSpecs.Second(sim, by, p.Hand, t, nth);
+            f.Guns.Add(sim.GunCard(s.Hits(sim.Cfg), p.Hand, t, 0));
+            Tell(sim, f, s, 2);
         }
 
         private static void Tell(Battle b, ActionForecast f, AttackSpec s, int attack)

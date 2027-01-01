@@ -42,7 +42,7 @@ namespace NightRun
     {
         private const float Tiny = 1f / 48f;
 
-        internal const float PeekReach = 0.5f;
+        internal const float PeekReach = (float)Battle.PeekReach;
 
         internal const float PeekOut = 0.12f, PeekBack = 0.15f;
 
@@ -65,7 +65,9 @@ namespace NightRun
 
         internal bool Nothing { get { return Cells < Tiny; } }
 
-        internal float Fly { get { return Pellet ? Mathf.Clamp(Cells / 30f, 0.06f, 0.20f) : Mathf.Clamp(Cells / 22f, 0.08f, 0.32f); } }
+        private const float Speed = 22f;
+
+        internal float Fly { get { return Mathf.Max(Cells / Speed, Pellet ? 0.06f : 0.08f); } }
 
         internal float Passes { get { return Fly * Mathf.Clamp01(Vector2.Distance(From.Flat, Who.Flat) / Mathf.Max(Tiny, Cells)); } }
 
@@ -76,7 +78,7 @@ namespace NightRun
 
         internal static ShotSpot Start(Pos stand, Pos from)
         {
-            return ShotSpot.Chest(stand.X + (from.X - stand.X) * PeekReach, stand.Y + (from.Y - stand.Y) * PeekReach);
+            return ShotSpot.Chest((float)Battle.MuzzleAt(stand.X, from.X), (float)Battle.MuzzleAt(stand.Y, from.Y));
         }
 
 

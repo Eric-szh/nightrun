@@ -199,7 +199,7 @@ namespace NightRun
 
                     Freeze(0.10f);
                     Shake();
-                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", AllySound(doer, AllyFields.Fall) ?? FallSound);
+                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", FallSoundOf(doer));
                     break;
                 case EventType.AllyPlaced:
                 case EventType.AllyTaken:
@@ -273,6 +273,9 @@ namespace NightRun
         }
 
         private const string FallSound = "body_collapse_floor";
+
+
+        private static string FallSoundOf(Unit who) { return AllySound(who, AllyFields.Fall) ?? FallSound; }
 
 
         private static void ReloadSound(WeaponSpec w, float vol = 1f)

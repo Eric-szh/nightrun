@@ -483,7 +483,7 @@ namespace NightRun.Rules
                 if (Battle.GunHasRounds(me))
                 {
                     Pos was = me.Pos;
-                    me.Pos = Stand(me, him, false);
+                    me.Pos = Stand(me, him, me.Gun.Weapon.Shotgun && !_sim.CanShoot(me, me.Pos, him.Pos));
                     ShotPreview v = _sim.PreviewEnemyShot(me);
                     if (v.Visible && v.Chance <= 0 && !v.Grenade)
                     {

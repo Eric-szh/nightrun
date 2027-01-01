@@ -54,7 +54,7 @@ namespace NightRun
 
         internal FigureLook Look(Battle b, Unit u)
         {
-            string key = u.Id + "|" + PonderScene.Held(u) + "|" + (u.Hp * 2 < u.MaxHp) + "|" + Battle.ArmorDurOf(u);
+            string key = u.Id + "|" + PonderScene.Held(u) + "|" + BattleView.Bloody(u) + "|" + Battle.ArmorDurOf(u);
             FigureLook look;
             if (_looks.TryGetValue(key, out look)) return look;
             return _looks[key] = BattleView.PonderLook(b, u);

@@ -135,6 +135,7 @@ namespace NightRun.Rules
         public bool IsTarget;
         public double Top;
         public bool Box;
+        public double Shade;
         public Pos CoverCell;
     }
 
@@ -153,6 +154,9 @@ namespace NightRun.Rules
     {
 
 
+
+
+        internal List<Pos> BoxesCover(Unit shooter, WeaponSpec w, Pos stand, Pos at) { return IgnoresBoxes(shooter, w, stand, at) ? new List<Pos>() : CoverGeometry.BoxesBeside(Grid, at); }
 
         private bool IgnoresBoxes(Unit shooter, WeaponSpec w, Pos stand, Pos at)
         {
@@ -393,7 +397,7 @@ namespace NightRun.Rules
         }
 
 
-        private int BoxStickPct(Unit u) { return (int)Math.Round(100.0 * Cfg.BoxHeight / SizeOf(u).Crouch); }
+        private int BoxStickPct(Touch y) { return (int)Math.Round(100.0 * y.Shade / SizeOf(y.U).Crouch); }
 
 
         internal static ShotOutcome FateOf(ShotLine L, int r)
@@ -457,14 +461,14 @@ namespace NightRun.Rules
                 BodySize size = SizeOf(u);
                 if (perp >= size.Half) continue;
 
-                List<Pos> boxes = IgnoresBoxes(L.Shooter, L.Gun, L.Stand, up) ? new List<Pos>() : CoverGeometry.BoxesBeside(Grid, up);
+                List<Pos> boxes = BoxesCover(L.Shooter, L.Gun, L.Stand, up);
                 var x = new Touch { U = u, T = t, Top = size.Tall(boxes.Count > 0) };
 
                 double first = double.PositiveInfinity;
                 foreach (Pos box in boxes)
                 {
-                    double tb = CoverGeometry.BoxEntry(Cfg, box, L.OX, L.OY, f.Cos, f.Sin);
-                    if (tb < t && tb < first) { first = tb; x.Box = true; x.CoverCell = box; }
+                    double back, tb = CoverGeometry.BoxEntry(Cfg, box, L.OX, L.OY, f.Cos, f.Sin, out back);
+                    if (tb < t && tb < first) { first = tb; x.Box = true; x.CoverCell = box; x.Shade = CoverGeometry.BoxShade(Cfg, Math.Min(back, t), t); }
                 }
                 f.Ts.Add(x);
                 maxT = Math.Max(maxT, t);
@@ -572,7 +576,7 @@ namespace NightRun.Rules
                 }
                 double high = ShotHeight.Upon(this, f, x.T);
                 if (high < 0 || high > x.Top) continue;
-                if (x.Box && high < Cfg.BoxHeight)
+                if (x.Box && high < x.Shade)
                 {
                     BulletEnd e = CoverEnd(f, before ? ShotOutcome.BlockedCover : missKind, x.CoverCell);
                     e.Stuck = true;
@@ -625,7 +629,7 @@ namespace NightRun.Rules
                 int own = (int)Math.Round(DodgeOf(f.L.Gun, f.L.Stand, y.U, y.U.Pos, 0));
                 int pp = OddsFor(f.L.Shooter, f.L.Through - rule.HitLoss * nth, Math.Min(0, own)).A;
 
-                if (!y.IsTarget && y.Box) pp = pp * (100 - Math.Max(0, Math.Min(100, BoxStickPct(y.U)))) / 100;
+                if (!y.IsTarget && y.Box) pp = pp * (100 - Math.Max(0, Math.Min(100, BoxStickPct(y)))) / 100;
                 if (rule.Dodge) pp = pp * (100 - PierceDodge(f.L, y.U, own)) / 100;
                 bool hit = dice != null && dice.Pierces(pp);
                 double q = dice != null ? hit ? 1 : 0 : Math.Max(0, Math.Min(100, pp)) / 100.0;
@@ -647,7 +651,7 @@ namespace NightRun.Rules
 
         private double DodgeOf(WeaponSpec w, Pos stand, Unit u, Pos at, int layers)
         {
-            return DodgeTotal(u, Ballistics.Uses(w) ? Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers) : 0);
+            return DodgeTotal(u, Ballistics.CloseDodge(Cfg, w, Grid.RangeCells(stand, at), layers));
         }
 
 
@@ -784,10 +788,16 @@ namespace NightRun.Rules
             if (!RecordEvents || Events.Count == 0) return;
             BattleEvent ev = Events[Events.Count - 1];
             ev.Outcome = (int)e.Kind;
+            PutEnd(ref ev, e);
+            Events[Events.Count - 1] = ev;
+        }
+
+
+        internal static void PutEnd(ref BattleEvent ev, BulletEnd e)
+        {
             ev.EndX = (int)Math.Round(e.EndX * 1000.0);
             ev.EndY = (int)Math.Round(e.EndY * 1000.0);
             ev.EndHigh = (int)Math.Round(e.High * 1000.0);
-            Events[Events.Count - 1] = ev;
         }
 
     }

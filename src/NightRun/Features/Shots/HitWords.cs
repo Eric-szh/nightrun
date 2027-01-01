@@ -8,6 +8,9 @@ namespace NightRun
 
     internal struct HitWord
     {
+
+        internal const float OverIcon = 0.8f;
+
         internal int Who;
         internal string Text;
         internal Color Tint;
@@ -57,7 +60,7 @@ namespace NightRun
                 case EventType.BleedStart: return Of(e.UnitId, Loc.T("nightrun.battle.float_bleed"), Ui.Bad);
                 case EventType.BleedTick: return Of(e.UnitId, "-" + e.Amount, Ui.Bad);
                 case EventType.Crashed: case EventType.Ached: return e.Amount <= 0 ? (HitWord?)null : Of(e.UnitId, Loc.T("nightrun.skill.float_pain", e.Amount), Ui.Bad);
-                case EventType.WindUpBroken: return Of(e.UnitId, Loc.T(e.TargetId == 1 ? "nightrun.card.float_windup_void" : "nightrun.card.float_windup_broken"), Ui.Dim, 1f, 0.8f);
+                case EventType.WindUpBroken: return Of(e.UnitId, Loc.T(e.TargetId == 1 ? "nightrun.card.float_windup_void" : "nightrun.card.float_windup_broken"), Ui.Dim, 1f, HitWord.OverIcon);
                 default: return null;
             }
         }

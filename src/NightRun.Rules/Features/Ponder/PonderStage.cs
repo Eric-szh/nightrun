@@ -249,12 +249,11 @@ namespace NightRun.Rules
                     if (blade == null) return "没有 " + s.Melee + " 这件近战武器";
                     if (lo.Left == null) lo.Left = blade; else lo.Right = blade;
                 }
-                if (s.Slot == Abilities.FlashlightId) lo.UtilityLight = true;
-                else if (s.Slot != null)
+                if (s.Slot != null)
                 {
-                    UtilityDef slot = Array.Find(UtilityDefs.All, d => d.ItemId == s.Slot);
+                    UtilityDef slot = UtilityDefs.Find(s.Slot);
                     if (slot == null) return "辅助格里放 " + s.Slot + " 没有效果";
-                    lo.Passives |= SlotSet.Of(slot);
+                    UtilityDefs.PutIn(lo, slot, Abilities.IsCounterWeapon(s.Slot) ? Blade(s.Slot).Weapon : null);
                 }
                 if (s.Other != null)
                 {

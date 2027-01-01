@@ -26,7 +26,6 @@ namespace NightRun.Rules
         public readonly int W, H;
         private BoardKind(string id, string item, int w, int h) { Id = id; Item = item; W = w; H = h; }
 
-        public bool Base(Pos c) { return c.X >= 0 && c.Y >= 0 && c.X < W && c.Y < H; }
         private bool Room(Pos c) { return c.X >= -MostPiece && c.Y >= -MostPiece && c.X < W + MostPiece && c.Y < H + MostPiece; }
 
 

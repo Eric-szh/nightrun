@@ -59,13 +59,7 @@ namespace NightRun
             Ui.Box(_allySide, SideCol.Pad, py, pw, ph, Ui.Off);
             string key = AllyPicture(u);
             Sprite s = key != null ? Art.Get(key) : null;
-            if (s != null)
-            {
-                float fit = Mathf.Min((pw - 8f) / s.rect.width, (ph - 8f) / s.rect.height), k = fit >= 1f ? Mathf.Floor(fit) : fit;
-                float w = s.rect.width * k, sh = s.rect.height * k;
-                Image img = Ui.Box(_allySide, SideCol.Pad + Mathf.Round((pw - w) / 2f), py + Mathf.Round((ph - sh) / 2f), w, sh, Color.white);
-                img.sprite = s;
-            }
+            if (s != null) PictureInBox(_allySide, s, SideCol.Pad + 4f, py + 4f, pw - 8f, ph - 8f);
             TextMeshProUGUI t = Ui.Text(_allySide, SideCol.Pad + pw + 10f, py, InfoW - pw - 2f * SideCol.Pad - 10f, top + h - py - 6f, 16f, TextAlignmentOptions.TopLeft, Ui.Ink,
                 string.Join("\n", rows.ToArray()));
             t.enableAutoSizing = true;
@@ -129,14 +123,7 @@ namespace NightRun
             b.Set("", true, held);
             string key = u.Id == Battle.HeroId ? "nr_player" : AllyPicture(u);
             Sprite s = key != null ? Art.Get(key) : null;
-            if (s != null)
-            {
-
-                float fit = Mathf.Min(72f / s.rect.width, 62f / s.rect.height), k = fit >= 1f ? Mathf.Floor(fit) : fit;
-                float w = s.rect.width * k, h = s.rect.height * k;
-                Image img = Ui.Box(b.transform, Mathf.Round((SlotW - w) / 2f), Mathf.Round(6f + (62f - h) / 2f), w, h, Color.white);
-                img.sprite = s;
-            }
+            if (s != null) PictureInBox(b.transform, s, (SlotW - 72f) / 2f, 6f, 72f, 62f);
             else Ui.Text(b.transform, 4f, 6f, SlotW - 8f, 62f, 16f, TextAlignmentOptions.Center, Ui.Ink, Name(u.Id));
             var root = (RectTransform)b.transform;
             float inner = SlotW - 12f;
@@ -145,6 +132,16 @@ namespace NightRun
             DrawApPips(root, 6f, 89f, inner, 9f, u.AP, ApBarOf(u.Id));
             if (!held && u.AP <= 0) b.gameObject.AddComponent<CanvasGroup>().alpha = 0.5f;
             if (_endArmed && u.AP > 0) _squadWarn.Add(Ui.Frame(b.transform, 0f, 0f, SlotW, SlotH, 3f, Ui.Warn));
+        }
+
+
+        private static Image PictureInBox(Transform parent, Sprite s, float x, float y, float w, float h)
+        {
+            float fit = Mathf.Min(w / s.rect.width, h / s.rect.height), k = fit >= 1f ? Mathf.Floor(fit) : fit;
+            float pw = s.rect.width * k, ph = s.rect.height * k;
+            Image img = Ui.Box(parent, Mathf.Round(x + (w - pw) / 2f), Mathf.Round(y + (h - ph) / 2f), pw, ph, Color.white);
+            img.sprite = s;
+            return img;
         }
 
 

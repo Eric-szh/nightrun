@@ -449,7 +449,7 @@ namespace NightRun.Rules
         internal static HashSet<Pos> HarmsKnownTo(this Battle b, Unit u)
         {
             if (b.FoeTraps.Count == 0 && b.States.Get<PoolsState>() == null) return null;
-            List<Pos> all = PoolsState.All(b).FindAll(p => p.Kind.Avoid && p.Kind.Sides(u) || u.IsAlly && p.Hurts(u)).ConvertAll(p => p.Pos);
+            List<Pos> all = PoolsState.All(b).FindAll(p => p.Kind.Avoid && p.Kind.Sides(u) && !p.Harmless(b, u) || u.IsAlly && p.Hurts(b, u)).ConvertAll(p => p.Pos);
             foreach (Trap t in b.FoeTraps) all.Add(t.Pos);
             return all.Count > 0 ? new HashSet<Pos>(all) : null;
         }
@@ -475,6 +475,17 @@ namespace NightRun.Rules
 
 
         internal static Func<Pos, bool> WallsFor(this Battle b, Unit u, Func<Pos, bool> plain, params Pos[] to)
+        {
+            return Shunning(b, u, FearState.Walls(b, u, plain), to);
+        }
+
+
+        internal static Func<Pos, bool> WallsAt(this Battle b, Unit u, Pos you, Func<Pos, bool> plain)
+        {
+            return Shunning(b, u, FearState.Walls(b, u, plain, you), new Pos[0]);
+        }
+
+        private static Func<Pos, bool> Shunning(Battle b, Unit u, Func<Pos, bool> plain, Pos[] to)
         {
             if (!b.Shuns(u)) return plain;
             HashSet<Pos> shun = b.ShunnedBy(u, to.Length > 0 ? to : b.GoalsOf(u));
@@ -618,6 +629,9 @@ namespace NightRun.Rules
         }
 
 
+        internal static bool BlastSpares(this Battle b, string spare, Unit u) { return u.IsAlly && (spare == "ours" || spare == "hero" && b.IsYou(u)); }
+
+
 
 
         internal static int Blast(this Battle b, Unit by, Pos from, Pos c, int damage, int radius, int noise, string spare, HurtNote note)
@@ -628,7 +642,7 @@ namespace NightRun.Rules
             try
             {
                 List<GrenadeHit> hits = b.ThrownTargets(null, c, damage, radius);
-                hits.RemoveAll(h => h.U.Escaped || h.U.IsAlly && (spare == "ours" || spare == "hero" && b.IsYou(h.U)));
+                hits.RemoveAll(h => h.U.Escaped || b.BlastSpares(spare, h.U));
                 b.Emit(EventType.AllyBlast, by.Id, -1, hits.Count, from, c);
                 if (b.RecordEvents)
                 {

@@ -121,7 +121,10 @@ namespace NightRun
         private static string Faction(string id) { return id == null ? "NONE" : Aftermath.FactionConst(id); }
 
 
-        private static bool IsA(GameItem it, string word) { return it.identifier == word || it.IsGameItemType(word) || it.IsTag(word); }
+        private static bool IsA(GameItem it, string word) { return it.identifier == word || GameBridge.MaterialId(it) == word || it.IsGameItemType(word) || it.IsTag(word); }
+
+
+        internal static int UnitsFor(GameItem it, string word) { return IsA(it, word) ? GameBridge.UnitsAs(it, it.identifier == word ? word : GameBridge.MaterialId(it)) : 0; }
 
 
         private static bool TooHot(CounterDef def, GameItem it)
@@ -142,9 +145,11 @@ namespace NightRun
             {
                 GameItem x = it;
                 if (TooHot(def, x)) return def.StolenLine != null && RunSession.StolenHere(x) ? ModText.Of(def.Source, def.StolenLine) : Loc.T("nightrun.counter.stolen");
+
+                string id = def.Wants.Exists(w => w.Item == x.identifier) ? x.identifier : GameBridge.MaterialId(x);
                 l.Add(new CounterPiece
                 {
-                    Id = x.identifier, Is = w => IsA(x, w), Count = Math.Max(1, x.unitCount), Worth = (int)GameBridge.ShownValue(x),
+                    Id = id, Is = w => IsA(x, w), Count = GameBridge.UnitsAs(x, id), Worth = (int)GameBridge.ShownValue(x),
                     Holds = GameBridge.Kids(x, "柜台：里面有没有东西").Exists(GameBridge.InContainerGrid),
                 });
             }
@@ -211,7 +216,7 @@ namespace NightRun
 
         internal static void Tick()
         {
-            if (!IsOpen) return;
+            if (!IsOpen || !PlayerStore.HasInstance) return;
             _view.Tick();
             if (Delivered) Finish("交成了");
         }
@@ -308,8 +313,11 @@ namespace NightRun
             CounterView view = _view;
             _view = null; _def = null; _done = null; _client = null; _stand = null; _books = null; _closing = false;
             _mine.Clear();
-            PlayerStore ps = PlayerStore.Instance;
-            ps.currentClientInstance = null; ps.currentNegociatedItem = null; ps.isClientArrived = false;
+            if (PlayerStore.HasInstance)
+            {
+                PlayerStore ps = PlayerStore.Instance;
+                ps.currentClientInstance = null; ps.currentNegociatedItem = null; ps.isClientArrived = false;
+            }
             if (view != null) view.Drop();
         }
 

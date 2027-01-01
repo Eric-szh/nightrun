@@ -436,7 +436,7 @@ namespace NightRun
             Ui.Box(_win, sx - small, y, small * 3f, small + 24f, Ui.MapBg);
             Ui.Box(_win, sx, y + 20f, small, small, Ui.SecHead);
             man(sx, y + 20f, small);
-            DevTexts.Add(figure != null ? "预览 会动的" : "预览 " + (t == null ? "nr_player（" + (Looks.Current.Mode == Looks.ModeUpload ? "图片读不出或没选" : "部件不齐") + "）" : (t.Made ? "定制" : "图片") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count));
+            DevTexts.Add(figure != null ? "预览 会动的" : "预览 " + (t == null ? "nr_player（" + (Looks.Current.Mode == Looks.ModeUpload ? "图片读不出或没选" : "部件不齐") + "）" : "图片 " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count));
         }
 
 

@@ -47,11 +47,11 @@ namespace NightRun
             foreach (string f in factions)
             {
                 int v = Get(_trip.RepApplied, f);
-                rep.Row(Aftermath.FactionName(f), Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim);
-                if (_trip.RepRefused.ContainsKey(f)) { rep.Sub(Loc.T("nightrun.rep.line_refused", Signed(_trip.RepRefused[f])), null, Ui.Warn); continue; }
+                rep.Row(Aftermath.FactionName(f), Ui.Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim);
+                if (_trip.RepRefused.ContainsKey(f)) { rep.Sub(Loc.T("nightrun.rep.line_refused", Ui.Signed(_trip.RepRefused[f])), null, Ui.Warn); continue; }
                 if (_trip.RepTrip == null) continue;
                 foreach (RepLine l in _trip.RepTrip.Lines)
-                    if (l.Faction == f) rep.Sub(Loc.T(l.Key, l.N), Signed(l.Points), l.Points > 0 ? Ui.Good : l.Points < 0 ? Ui.Bad : Ui.Dim);
+                    if (l.Faction == f) rep.Sub(Loc.T(l.Key, l.N), Ui.Signed(l.Points), l.Points > 0 ? Ui.Good : l.Points < 0 ? Ui.Bad : Ui.Dim);
             }
             if (_trip.AlertLocked) rep.Note(Loc.T("nightrun.rep.sum_locked"), Ui.Bad);
         }

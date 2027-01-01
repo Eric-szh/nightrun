@@ -73,7 +73,7 @@ namespace NightRun
             int g = 16;
             try { if (UISettings.current != null && UISettings.current.gridSize > 0) g = UISettings.current.gridSize; } catch (Exception) { }
             UnityEngine.Canvas sc = mid.GetComponentInParent<UnityEngine.Canvas>();
-            UnityEngine.Camera cam = sc != null && sc.rootCanvas.renderMode != UnityEngine.RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            UnityEngine.Camera cam = WindowArea.CamOf(sc);
             screen = UnityEngine.RectTransformUtility.WorldToScreenPoint(cam, mid.TransformPoint(new UnityEngine.Vector3(g / 2f, -g / 2f, 0f)));
             return true;
         }
@@ -1157,7 +1157,7 @@ namespace NightRun
         {
             RectTransform rt = w.rectTransform;
             Canvas c = rt.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(Vector3.zero));
             Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(w.widthPixels, -w.heightPixels, 0f)));
             return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
@@ -1195,7 +1195,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas sc = rt.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, c[0]), b = RectTransformUtility.WorldToScreenPoint(cam, c[2]);
             Rect r = Rect.MinMaxRect(a.x, a.y, b.x, b.y), t = TrBox(TrashWindow.Window);
             seen += "；关闭按钮 " + TrR(r);
@@ -1767,7 +1767,7 @@ namespace NightRun
                 if (host != null && TrashWindow.Window != null)
                 {
                     Canvas c = host.GetComponentInParent<Canvas>();
-                    Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+                    Camera cam = WindowArea.CamOf(c);
                     float side = RectTransformUtility.WorldToScreenPoint(cam, host.TransformPoint(new Vector3(SideCol.SlabLeft - 960f, 0f, 0f))).x;
                     Rect r = TrBox(TrashWindow.Window);
                     seen += "；右栏左边 x " + Mathf.Round(side);

@@ -33,9 +33,11 @@ namespace NightRun.Rules
 
             internal bool Covers(Pos c) { return c.Y == Pos.Y && c.X >= Pos.X && c.X < Pos.X + Kind.Width; }
 
-            internal bool Triggers(Unit t) { return Kind.Sides(t) && (Hurts(t) || Kind.Enter != null || Kind.Once); }
+            internal bool Triggers(Unit t) { return Kind.Sides(t) && (Damage > 0 || Pain > 0 || Kind.Bleed || Kind.Enter != null || Kind.Once); }
 
-            internal bool Hurts(Unit t) { return Kind.Sides(t) && (Damage > 0 || Pain > 0 || Kind.Bleed); }
+            internal bool Hurts(Battle b, Unit t) { return Kind.Sides(t) && (Damage > 0 && !(Radius >= 0 && b.BlastSpares(GroundKind.SpareOf(Spare), t)) || Pain > 0 || Kind.Bleed); }
+
+            internal bool Harmless(Battle b, Unit t) { return Radius >= 0 && b.BlastSpares(GroundKind.SpareOf(Spare), t) && !Hurts(b, t); }
         }
 
         private const int Width = 5, More = 5, Who = 3, Tough = 3;
@@ -130,7 +132,7 @@ namespace NightRun.Rules
 
         internal static Pool? Under(Battle b, Unit t, Pos c)
         {
-            foreach (Pool p in All(b)) if (p.Pos == c && p.Hurts(t)) return p;
+            foreach (Pool p in All(b)) if (p.Pos == c && p.Hurts(b, t)) return p;
             return null;
         }
 

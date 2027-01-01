@@ -66,6 +66,14 @@ namespace NightRun.Rules
         private sealed class Row { internal Unit Plain, Crit, Stays, Aimed; internal int Walked; }
         private readonly Dictionary<int, Row> _rows = new Dictionary<int, Row>();
 
+        internal readonly Dictionary<int, double> PelletLost = new Dictionary<int, double>();
+
+        internal PelletWalk Pellets;
+
+        internal bool SameAct;
+
+        internal bool Struck { get { return _rows.Count > 0; } }
+
         private const int Deep = 1000000;
 
         internal static int HpOf(Unit u) { return u.Hp > Deep / 2 ? Math.Max(1, u.Hp - Deep) : u.Hp; }

@@ -13,7 +13,7 @@ namespace NightRun
     internal sealed class PaperGun
     {
         private const int N = NearFigure.Size, Samples = 3, Widest = 256;
-        private const double AtX = 86, AtY = 64, Angle = 45, Away = 44, Roll = 15, PerPixel = 35.0 / 90, MaxLength = 44;
+        private const double AtX = 86, AtY = 64, Angle = NearFigure.Drawn, Away = 44, Roll = 15, PerPixel = 35.0 / 90, MaxLength = 44;
         private const double Half = 1.5, PistolHalf = 0.6, Along = 0.2, FrontAt = 0.6, TopTone = 0.4, BackTone = 0.45;
         private const int FrontWide = 8;
         private static readonly Color32 Glint = new Color32(150, 158, 150, 255);

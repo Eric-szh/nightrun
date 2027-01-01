@@ -3,69 +3,6 @@ using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
-
-
-
-
-
-
-    public enum CarryKind { None = 0, Bandage = 1, Oxymo = 2, Nudka = 3, Energy = 4, Flash = 5 }
-
-
-    public static class MercZones
-    {
-        public const int None = 0, Lobby = 1, Med = 2, Sec = 3, Eng = 4, Ser = 5, ChaserFast = 6, ChaserSlow = 7, Gate = 8;
-
-
-
-        public static CarryKind[] Carries(int zone)
-        {
-            switch (zone)
-            {
-                case Lobby: return new[] { CarryKind.Nudka };
-                case Med: return new[] { CarryKind.Bandage, CarryKind.Oxymo };
-                case Sec: return new[] { CarryKind.Flash, CarryKind.Bandage };
-                case Eng: return new[] { CarryKind.Energy, CarryKind.Nudka };
-                case Ser: return new[] { CarryKind.Nudka, CarryKind.Energy };
-                case ChaserFast: return new[] { CarryKind.Energy };
-                case ChaserSlow: return new[] { CarryKind.Oxymo };
-                case Gate: return new[] { CarryKind.Flash, CarryKind.Bandage };
-            }
-            return new CarryKind[0];
-        }
-
-
-        public static int OfTheme(string theme) { RoomTheme t = RoomThemes.Find(theme); return t != null ? t.MercZone : None; }
-
-
-        public static string ItemId(CarryKind k)
-        {
-            switch (k)
-            {
-                case CarryKind.Bandage: return "hemostatic_bandage_item";
-                case CarryKind.Oxymo: return "pink_injector";
-                case CarryKind.Nudka: return "nudka";
-                case CarryKind.Energy: return Abilities.EnergyDrinkId;
-                case CarryKind.Flash: return "flashbang_grenade";
-            }
-            return null;
-        }
-
-
-        public static string IdOf(CarryKind k)
-        {
-            switch (k)
-            {
-                case CarryKind.Bandage: return "bandage";
-                case CarryKind.Oxymo: return "oxymo";
-                case CarryKind.Nudka: return "nudka";
-                case CarryKind.Energy: return "energy";
-                case CarryKind.Flash: return "flash";
-            }
-            return "none";
-        }
-    }
-
     public sealed partial class Battle
     {
 

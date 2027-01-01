@@ -815,7 +815,7 @@ namespace NightRun
         {
             Canvas c = rt.GetComponentInParent<Canvas>();
             Canvas root = c != null ? c.rootCanvas : null;
-            return root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
+            return WindowArea.CamOf(root);
         }
 
         private static Vector2 BdBagScreen()

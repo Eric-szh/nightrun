@@ -63,7 +63,6 @@ namespace NightRun
         private static string _etPart = "-";
         private static string _etLast = "-";
 
-
         private static string _etSum = "这趟没结算";
 
 

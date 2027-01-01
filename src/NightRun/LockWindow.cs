@@ -93,7 +93,7 @@ namespace NightRun
         {
             float ax, ay, aw, ah;
             RectTransform w = _window.rectTransform, parent = (RectTransform)w.parent;
-            if (!WindowArea.Of(w, out ax, out ay, out aw, out ah)) { ax = ay = 0f; aw = parent.rect.width; ah = parent.rect.height; }
+            WindowArea.OfOrParent(w, parent, out ax, out ay, out aw, out ah);
             w.anchoredPosition = new Vector2(Mathf.Round(ax + (aw - _window.widthPixels) / 2f), Mathf.Round(ay - Mathf.Max(0f, (ah - _window.heightPixels) * 0.8f)));
         }
 

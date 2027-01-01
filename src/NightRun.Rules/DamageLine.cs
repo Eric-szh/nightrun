@@ -30,12 +30,12 @@ namespace NightRun.Rules
 
 
 
-        internal static DamageCalc Shot(Battle b, Hitter h, WeaponSpec w, bool aimed, Unit t, AmmoKind rounds, int dist, int hitCut = 0, int sneak = 1, int crit = 100, int part = 100, bool stray = false, int act = 100, List<StatRow> rows = null)
+        internal static DamageCalc Shot(Battle b, Hitter h, WeaponSpec w, bool aimed, Unit t, AmmoKind rounds, int dist, int hitCut = 0, int sneak = 1, int crit = 100, int part = 100, bool stray = false, int act = 100, List<StatRow> rows = null, int overflow = 0)
         {
             StatAsk q = Ask(b, Ways.Gun, h.By, t, w);
             q.Caffeine = h.Caffeine;
             q.Hit.Layers = aimed ? Battle.AimLayersOf(h.By) : 0;
-            q.Hit.Overflow = stray ? 0 : b.ShotOverflow(h, w, t, q.Hit.Layers, hitCut);
+            q.Hit.Overflow = stray ? overflow : b.ShotOverflow(h, w, t, q.Hit.Layers, hitCut);
             q.Hit.Rounds = rounds;
             q.Hit.SneakTimes = Math.Max(1, sneak);
             q.Hit.CritPct = crit;

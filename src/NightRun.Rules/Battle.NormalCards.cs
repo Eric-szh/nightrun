@@ -151,7 +151,7 @@ namespace NightRun.Rules
         {
             at = u.Pos;
             if (c == null) return false;
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), CardMove(u, c), null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, TargetFor(u), playerAt), CardMove(u, c), null);
             int best = -1;
             for (int i = 0; i < dist.Length; i++)
             {

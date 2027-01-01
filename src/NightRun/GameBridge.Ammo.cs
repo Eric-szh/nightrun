@@ -293,10 +293,27 @@ namespace NightRun
         }
 
 
-        internal static int RefundItems(Carried c, int key, int rounds)
+
+
+
+        internal static int RefundItems(Carried c, int key, IEnumerable<int> mags, int per)
         {
-            int have, max, per = PerOfKey(key);
-            return (c.Book.TopUp(key, rounds, (item, want) => RoomIn(item, want, out have, out max)) + per - 1) / per;
+            var added = new Dictionary<GameItem, int>();
+            int items = 0, have, max;
+            foreach (int rounds in mags)
+            {
+                int rest = c.Book.TopUp(key, rounds, (item, want) =>
+                {
+                    int had;
+                    added.TryGetValue(item, out had);
+                    int add = Math.Min(want, RoomIn(item, int.MaxValue, out have, out max) - had);
+                    if (add <= 0) return 0;
+                    added[item] = had + add;
+                    return add;
+                });
+                items += (rest + per - 1) / per;
+            }
+            return items;
         }
 
 

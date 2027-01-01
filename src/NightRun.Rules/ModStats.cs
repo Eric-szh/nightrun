@@ -56,7 +56,7 @@ namespace NightRun.Rules
             new Port { Name = "dodge", Stat = Stat.Dodge, Segs = AddOnly, Most = 100, Keys = new string[0], Zh = "常驻闪避，百分点；who 是挨打的人", En = "Constant dodge in points; who is the one being hit" },
             new Port { Name = "ap", Stat = Stat.Ap, Segs = AddOnly, Ways = Pays, Items = true, Most = 99, Keys = new[] { "way", "item", "act" }, Zh = "花几点行动点，加减；本来不花的不问", En = "AP cost, plus or minus; not asked when it is already free" },
             new Port { Name = "stamina", Stat = Stat.Stamina, Segs = AddOnly, Ways = Pays, Items = true, Most = 99, Keys = new[] { "way", "item", "act" }, Zh = "花几点体力，加减；本来不花的不问", En = "Stamina cost, plus or minus; not asked when it is already free" },
-            new Port { Name = "cells", Stat = Stat.Cells, Segs = AddOnly, Ways = Ways.MyWalk | Ways.MyCharge | Ways.CardWalk | Ways.FoeWalk, Most = 99, Keys = new[] { "way", "now" }, Zh = "一次走几格，加减", En = "Cells per move, plus or minus" },
+            new Port { Name = "cells", Stat = Stat.Cells, Segs = AddOnly, Ways = Ways.MyWalk | Ways.MyCharge | Ways.MyStep | Ways.CardWalk | Ways.FoeWalk, Most = 99, Keys = new[] { "way", "now" }, Zh = "一次走几格，加减", En = "Cells per move, plus or minus" },
             new Port { Name = "kick", Stat = Stat.Kick, Segs = MulOnly, Items = true, Keys = new[] { "item", "pull" }, Zh = "每发的后坐力，乘", En = "Recoil per shot, multiplier" },
             new Port { Name = "max_hp", Stat = Stat.MaxHp, Segs = AddOnly, Most = 999, Keys = new string[0], Zh = "生命上限，只管我方；进房、用药时才重算", En = "Max HP, your side only; recomputed on entering a room or taking meds" },
             new Port { Name = "max_stamina", Stat = Stat.MaxStamina, Segs = AddOnly, Most = 999, Keys = new string[0], Zh = "体力上限，只管我方", En = "Max stamina, your side only" },

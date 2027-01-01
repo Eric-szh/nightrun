@@ -506,7 +506,7 @@ namespace NightRun
                 if (info.linkCount == 0) return "记录里没有详情";
                 TMP_CharacterInfo ch = info.characterInfo[info.linkInfo[info.linkCount - 1].linkTextfirstCharacterIndex];
                 Canvas c = _text.canvas;
-                Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(c);
                 Vector2 pos = RectTransformUtility.WorldToScreenPoint(cam, _text.transform.TransformPoint((ch.bottomLeft + ch.topRight) / 2f));
                 var ped = new PointerEventData(EventSystem.current) { position = pos, button = PointerEventData.InputButton.Left };
                 var hits = new List<RaycastResult>();

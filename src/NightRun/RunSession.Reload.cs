@@ -142,7 +142,7 @@ namespace NightRun
 
 
 
-        private static bool HasWire() { return HasCarried("wire") || HasCarried("wire_spool"); }
+        private static bool HasWire() { return ItemPlaces.Ask(PlaceRules.Tool).First(it => GameBridge.MaterialId(it) == "wire") != null; }
 
         private static bool HasCutter()
         {
@@ -304,36 +304,13 @@ namespace NightRun
         public static void DevHandReloadBtn(int h) { ServiceHandBetweenRooms(h, "换弹按钮（开发）"); }
 
 
-
-
-
-
-        private static string GunLine(HeldItem held)
-        {
-            if (held == null || held.Weapon == null || !held.Weapon.IsGun) return "";
-            string damage = GameBridge.GunDamageText(held.Weapon, Config);
-            if (held.Weapon.Cell)
-            {
-
-                int cells = BattleView.SpareCells(_state != null ? _state.Cells : null);
-                string type = BattleView.CellShort(held.Cap > 0 ? held.CellType : -1);
-                return held.Jammed ? Loc.T("nightrun.run.gun_line_cell_jam", held.Loaded, held.Capacity, type, cells, damage)
-                                   : Loc.T("nightrun.run.gun_line_cell", held.Loaded, held.Capacity, type, cells, damage);
-            }
-            int spare = AmmoKeys.Total(_state != null ? _state.Ammo : null, held.Weapon.Caliber);
-
-            return held.Jammed
-                ? Loc.T("nightrun.run.gun_line_jam", held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare, damage)
-                : Loc.T("nightrun.run.gun_line", held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare, damage);
-        }
-
-
         public static string DevHandLine(int hand)
         {
-            int index = _carried == null ? -1 : hand == 0 ? _carried.Left : _carried.Right;
-            if (index < 0) return "";
-            HandOption o = _carried.Options[index];
-            return o.IsGun ? GunLine(o.Held) : GameBridge.HandDetail(o);
+            HandOption o = DevHandOption(hand);
+            if (o == null) return "";
+            string text = System.Text.RegularExpressions.Regex.Replace(HandBlockText(o.Name, _state != null ? _state.Hand(hand) : o.Held), "<[^>]+>", "");
+            int cut = text.IndexOf('\n');
+            return cut < 0 ? "" : text.Substring(cut + 1);
         }
 
 

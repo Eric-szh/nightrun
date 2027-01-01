@@ -481,7 +481,7 @@ namespace NightRun.Rules
             if (kind == IntentKind.Unleash)
             {
                 CardDef c = CurrentCard(u);
-                if (k == CardKind.GunHeadshot || (k == CardKind.CartelBinge && c != null && c.IsGun)) { hits = CanShoot(u, u.Pos, at, ign) && (k == CardKind.GunHeadshot || PelletsReach(u, u.Pos, at)); return true; }
+                if (k == CardKind.GunHeadshot || (k == CardKind.CartelBinge && c != null && c.IsGun)) { hits = CanShoot(u, u.Pos, at, ign); return true; }
                 if (k == CardKind.ShotgunSlug) { hits = WindUpCells(u).Contains(at); return true; }
             }
             if (kind == IntentKind.Shutter && (k == CardKind.CartelInject || k == CardKind.CartelWeld)) return true;

@@ -70,7 +70,7 @@ namespace NightRun
         private static Vector2 Scr(RectTransform from, Vector3 world)
         {
             Canvas c = from.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 p = RectTransformUtility.WorldToScreenPoint(cam, world);
             return new Vector2(p.x, Screen.height - p.y);
         }

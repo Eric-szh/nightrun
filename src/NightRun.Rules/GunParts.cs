@@ -164,8 +164,7 @@ namespace NightRun.Rules
             int h = actor.AimedHand;
             WeaponSpec w = h >= 0 && h < actor.Hands.Length && actor.Hands[h] != null ? actor.Hands[h].Weapon : null;
             if (w == null || !w.PartFx.StepOnAim) return;
-            ApLedger.Adjust(b, actor, 0, 0, b.Cfg.CompactStepCells, ApWhy.CompactSight);
-            b.Emit(EventType.FreeStep, actor.Id, 0, actor.FreeSteps, actor.Pos, actor.Pos);
+            ApLedger.GiveSteps(b, actor, b.Cfg.CompactStepCells, ApWhy.CompactSight);
         }
 
 
@@ -173,11 +172,7 @@ namespace NightRun.Rules
         {
             if (kills <= 0) return;
             GunPartFx f = held.Weapon.PartFx;
-            if (f.StepOnKill && ownTurn)
-            {
-                ApLedger.Adjust(b, actor, 0, 0, kills * b.Cfg.BucklerStepsPerKill, ApWhy.Buckler);
-                b.Emit(EventType.FreeStep, actor.Id, 0, actor.FreeSteps, actor.Pos, actor.Pos);
-            }
+            if (f.StepOnKill && ownTurn) ApLedger.GiveSteps(b, actor, kills * b.Cfg.BucklerStepsPerKill, ApWhy.Buckler);
             if (f.FreeReloadOnLastKill && held.Loaded < per && !held.Weapon.EatsCells) held.Weapon.FreeReloadReady = true;
         }
     }

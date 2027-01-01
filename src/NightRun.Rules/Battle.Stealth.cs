@@ -516,7 +516,7 @@ namespace NightRun.Rules
 
         private void CrowbarSound(Pos source)
         {
-            int radius = HoodRadius(source, Cfg.NoiseRadius(Cfg.LockCrowbarNoise));
+            int radius = CrowbarRadius(source);
             if (!Cfg.Stealth) { MakeNoise(Cfg.LockCrowbarNoise, source, NoiseKind.Crowbar); return; }
             if (radius <= 0) return;
             if (AnyoneCalmNear(source)) Emit(EventType.Noise, RoomUnit, NoiseKind.Crowbar, radius, source, source);
@@ -525,10 +525,20 @@ namespace NightRun.Rules
         }
 
 
+        private int CrowbarRadius(Pos source) { return HoodRadius(source, Cfg.NoiseRadius(Cfg.LockCrowbarNoise)); }
+
+
+        public bool CrowbarReaches(Pos source, Pos at)
+        {
+            int radius = CrowbarRadius(source);
+            return radius > 0 && Hears(source, radius, at);
+        }
+
+
         public bool CrowbarHeard(Pos source)
         {
             if (!AlertShown) return false;
-            int radius = HoodRadius(source, Cfg.NoiseRadius(Cfg.LockCrowbarNoise));
+            int radius = CrowbarRadius(source);
             if (radius <= 0) return false;
             for (int i = 0; i < Units.Count; i++)
             {

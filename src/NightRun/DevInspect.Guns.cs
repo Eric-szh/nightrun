@@ -795,7 +795,7 @@ namespace NightRun
                 }
             });
             _steps.Add(ArLeave("guns-cell-leave", "走回入口离开，回路线图（出房间时把这间房打掉的电扣到电池上）",
-                "路线图左栏右手'弹匣 N/8　自充电池　备用 N　伤害 N'",
+                "路线图右栏右手块'弹匣 N/8　自充电池　备用 N'",
                 () =>
                 {
                     GameItem cell = GameBridge.CellIn(Gn("vge_escort"));
@@ -2355,8 +2355,8 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "gp-route-shotgun", Name = "路线图左栏右手霰弹枪那一行（看板 677）", Pause = 2f,
-                Look = "左栏右手那一行末尾'伤害 15×9'，一行放得下、不压别的字",
+                Slug = "gp-route-shotgun", Name = "路线图右栏右手霰弹枪那一块（看板 677）", Pause = 2f,
+                Look = "右栏右手块两行字放得下、不压别的字",
                 Stage = () =>
                 {
                     GnTipOff();
@@ -2368,6 +2368,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = RunSession.DevHandLine(1);
+                    line = GameBridge.GunDamageText(RunSession.DevHandOption(1).Held.Weapon, RunSession.Config);
                     return (line.Contains(RunSession.Config.ShotgunPelletDamage + "×9") ? "对：" : "不对：") + line;
                 }
             });

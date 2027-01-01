@@ -27,6 +27,8 @@ namespace NightRun.Rules
 
         public object Thing;
 
+        public Func<string, int> UnitsFor;
+
 
         internal int Rounds { get { return Uses >= 0 ? Uses : Count * Full; } }
 

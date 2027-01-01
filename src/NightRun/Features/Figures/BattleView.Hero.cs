@@ -20,7 +20,6 @@ namespace NightRun
         {
             LookChoice c = Looks.Current;
             if (c.Mode == Looks.ModeUpload || !Looks.KitReady) return null;
-            if (_figureBook == null) _figureBook = new FigureBook();
             bool woman;
             LookDef outfit, hair;
             string wears = HeroWears(c, out woman, out outfit, out hair), colors = (bloody ? "血" : "") + (cracked ? "裂" : "");
@@ -38,14 +37,14 @@ namespace NightRun
             FigureParts parts;
             if (!_figureParts.TryGetValue(dressed, out parts))
             {
-                BodyDef man = _figureBook.Body(FigureBook.Man), body = _figureBook.Dressed(man, outfit, hair, woman);
+                BodyDef man = Book.Body(FigureBook.Man), body = Book.Dressed(man, outfit, hair, woman);
                 Dictionary<uint, Color32> map = Looks.Colors(c);
-                try { parts = new FigureParts(body, _figureBook.Skeleton(body), name => Recolored(SheetOf(name), map), bloody, cracked); }
+                try { parts = new FigureParts(body, Book.Skeleton(body), name => Recolored(SheetOf(name), map), bloody, cracked); }
                 catch (FormatException e) { FigureBook.Told(body.Id, e.Message + "，主角画成原来的整张图"); }
                 _figureParts[dressed] = parts;
             }
             if (parts != null)
-                try { l = new FigureLook(_figureBook, parts, a, b, main == 0, cls == "smg"); }
+                try { l = new FigureLook(Book, parts, a, b, main == 0, cls == "smg"); }
                 catch (FormatException e) { FigureBook.Told(dressed, e.Message + "，不画会动的"); }
             return _figureLooks[key] = l;
         }
@@ -54,8 +53,8 @@ namespace NightRun
         private static string HeroWears(LookChoice c, out bool woman, out LookDef outfit, out LookDef hair)
         {
             woman = c.Body == "f";
-            outfit = Looks.PickDef(_figureBook.Looks, false, woman, c.Outfit);
-            hair = Looks.PickDef(_figureBook.Looks, true, woman, c.Hair);
+            outfit = Looks.PickDef(Book.Looks, false, woman, c.Outfit);
+            hair = Looks.PickDef(Book.Looks, true, woman, c.Hair);
             return "hero|" + outfit?.Id + "|" + hair?.Id + "|" + woman + "|" + c.Skin + "," + c.HairColor + "," + c.Shirt + "," + c.Pants;
         }
 
@@ -94,11 +93,11 @@ namespace NightRun
         private static NearFigure.Shot HeroNear(int id, int hand)
         {
             LookChoice c = Looks.Current;
-            if (id != Battle.HeroId || c.Mode == Looks.ModeUpload || !Looks.KitReady || _figureBook == null) return null;
+            if (id != Battle.HeroId || c.Mode == Looks.ModeUpload || !Looks.KitReady) return null;
             bool woman;
             LookDef outfit, hair;
             string wears = HeroWears(c, out woman, out outfit, out hair);
-            BodyDef body = _figureBook.Dressed(_figureBook.Body(FigureBook.Man), outfit, hair, woman);
+            BodyDef body = Book.Dressed(Book.Body(FigureBook.Man), outfit, hair, woman);
             Dictionary<uint, Color32> map = Looks.NearColors(c);
             WeaponSpec other = _b.WeaponInHand(1 - hand);
             return NearFigure.Make(wears, body, name => { Sprite s = Art.Get(name); return s != null ? Recolored(Framed(s), map) : null; },
@@ -120,9 +119,10 @@ namespace NightRun
 
         internal static void HeroStand(RectTransform layer, FigureLook look, float px, float py, float cell)
         {
-            float one = cell / FigureLook.CellPixels;
+            Vector2 foot; float unit;
+            Stance(look, px, py, cell, out foot, out unit);
             var view = new FigureView(0);
-            FigureActor.Place(look.Cel(look.Stand, 0, view, -1, null), view.Flip, new Vector2(px + cell / 2f, py + cell - FigureLook.Sole * one), one * look.Scale,
+            FigureActor.Place(look.Cel(look.Stand, 0, view, -1, null), view.Flip, foot, unit,
                 Ui.Box(layer, 0f, 0f, 1f, 1f, Color.white), null);
         }
 

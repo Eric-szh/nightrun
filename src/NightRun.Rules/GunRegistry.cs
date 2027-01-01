@@ -506,6 +506,7 @@ namespace NightRun.Rules
 
         public static void Register(string itemId, Dictionary<string, object> fields)
         {
+            if (!string.IsNullOrEmpty(itemId) && fields != null && !fields.ContainsKey("source")) fields = Signed(itemId, fields);
             GunRow r = Read(itemId, fields, null);
             if (r == null || Closed(itemId)) return;
             lock (Gate)
@@ -516,6 +517,23 @@ namespace NightRun.Rules
                 m.Direct.Take(r);
                 Forget();
             }
+        }
+
+
+        public static Func<string> Caller;
+
+        public const string UnsignedSource = "unsigned";
+
+
+        private static Dictionary<string, object> Signed(string id, Dictionary<string, object> fields)
+        {
+            Func<string> caller = Caller;
+            string from = caller != null ? caller() : null;
+            var signed = new Dictionary<string, object>(fields);
+            signed["source"] = from ?? UnsignedSource;
+            if (from == null) signed["show_source"] = false;
+            Warn(id, "source", "没写，照收，" + (from != null ? "记在 " + from + " 名下" : "认不出是哪个模组登的") + "；请作者补上");
+            return signed;
         }
 
 

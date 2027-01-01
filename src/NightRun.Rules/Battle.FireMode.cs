@@ -267,7 +267,7 @@ namespace NightRun.Rules
 
 
 
-        private List<Unit> SweepTargets(Unit by, Pos origin, Unit t)
+        private List<Unit> SweepTargets(Unit by, WeaponSpec w, Pos origin, Unit t)
         {
             var list = new List<Unit> { t };
             if (t == null) return list;
@@ -277,7 +277,7 @@ namespace NightRun.Rules
                 if (u == t || !SweepsWith(t, u)) continue;
                 int dx = u.Pos.X - t.Pos.X, dy = u.Pos.Y - t.Pos.Y;
                 if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1) continue;
-                if (u.Pos == origin || !CanSee(origin, u.Pos) || BipodBlocks(by, u)) continue;
+                if (u.Pos == origin || !CanShootFrom(by, w, by.Pos, origin, u.Pos) || BipodBlocks(by, u)) continue;
                 cand.Add(u);
             }
             double ax = t.Pos.X - origin.X, ay = t.Pos.Y - origin.Y;
@@ -292,13 +292,13 @@ namespace NightRun.Rules
             for (int i = 0; i < cand.Count && list.Count < Math.Max(1, Cfg.SweepMaxTargets); i++) list.Add(cand[i]);
             return list;
         }
-        public List<Unit> SweepTargets(Pos origin, Unit t) { return SweepTargets(Player, origin, t); }
+        public List<Unit> SweepTargets(Pos origin, Unit t) { return SweepTargets(Player, WeaponInHand(0), origin, t); }
 
 
-        internal Unit[] SweepOrder(Unit by, Pos origin, Unit t, int shots)
+        internal Unit[] SweepOrder(Unit by, WeaponSpec w, Pos origin, Unit t, int shots)
         {
             var who = new Unit[Math.Max(0, shots)];
-            List<Unit> tg = SweepTargets(by, origin, t);
+            List<Unit> tg = SweepTargets(by, w, origin, t);
             int[] plan = SweepPlan(tg.Count, who.Length);
             for (int i = 0; i < who.Length; i++) who[i] = tg[plan[i]];
             return who;

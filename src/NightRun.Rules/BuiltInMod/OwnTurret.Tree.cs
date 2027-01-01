@@ -270,7 +270,7 @@ namespace NightRunBuiltIn
         private static bool GuardShot(Row ctx, Row u, int[] n)
         {
             var who = (Row)ctx["who"];
-            return Within((int)who["x"] - (int)u["x"], (int)who["y"] - (int)u["y"], GunReach) && Shoot(new Row(ctx) { ["target"] = who }, n, "by", u["id"], "say", "nightrun.turret.guard_say");
+            return Within((int)who["x"] - (int)u["x"], (int)who["y"] - (int)u["y"], GunReach) && (bool)Shoot(new Row(ctx) { ["target"] = who }, n, "by", u["id"], "say", "nightrun.turret.guard_say")["ok"];
         }
 
 

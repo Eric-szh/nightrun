@@ -52,9 +52,9 @@ namespace NightRun
 
         internal static int UseOne(GameItem stack)
         {
-            int have = Math.Max(1, stack.unitCount);
-            if (have > 1) stack.SetUnitCount(have - 1);
-            else stack.Destroy();
+            string id = GameBridge.MaterialId(stack);
+            int have = GameBridge.UnitsAs(stack, id);
+            GameBridge.UseAs(stack, id, 1);
             return have;
         }
 

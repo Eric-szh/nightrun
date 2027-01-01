@@ -99,7 +99,7 @@ namespace NightRun
             RectTransform rt = b != null ? b.rectTransform : null;
             if (es == null || rt == null) return Fail(what + "：按钮没建");
             Canvas c = rt.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 pos = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(b.widthPixels / 2f, -b.heightPixels / 2f, 0f)));
             var ped = new PointerEventData(es) { position = pos };
             var hits = new List<RaycastResult>();

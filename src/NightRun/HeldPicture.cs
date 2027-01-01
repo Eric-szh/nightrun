@@ -81,7 +81,7 @@ namespace NightRun
 
         public static FigureItem ForFigure(Pix src, string cls, HoldPoints hold, HeldMods.Set mods)
         {
-            if (mods != null && mods.Count > 0 && (cls == "pistol" || Looks.TwoHandedClass(cls)))
+            if (mods != null && mods.Count > 0 && Looks.GunClassName(cls))
             {
                 int bx, by;
                 src = mods.Compose(src, out bx, out by);
@@ -91,7 +91,7 @@ namespace NightRun
             if (!HeldDownscale.Bounds(src, 40, out cx, out cy, out x1, out y1)) return null;
             Pix p = HeldDownscale.CropAlpha(src, 40);
             int w = p.W, h = p.H;
-            bool pistol = cls == "pistol", gun = pistol || Looks.TwoHandedClass(cls);
+            bool pistol = cls == "pistol", gun = Looks.GunClassName(cls);
             int muzzle = Column(p, w - 1, true);
             Func<double[], double, double, double[]> at = (written, x, y) => written != null ? new[] { written[0] - cx, written[1] - cy } : new[] { x, y };
             double[] grip = at(hold?.Grip, (int)(w * (gun ? HeldDownscale.GunGripX : 0.17)), gun ? (int)(h * HeldDownscale.GunGripY) : Column(p, (int)(w * 0.17), true));

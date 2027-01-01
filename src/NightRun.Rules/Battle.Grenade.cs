@@ -489,7 +489,7 @@ namespace NightRun.Rules
             string why;
             Func<Pos, bool> ok = q => GrenadeReach(q, aim, k, out why) && ShotSees(u, q, aim, ign);
             if (ok(u.Pos)) { fires = true; return u.Pos; }
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), CardMove(u, c), null);
+            int[] dist = Grid.Flood(u.Pos, StandWalls(u, target, playerAt), CardMove(u, c), null);
             int pick = -1;
             for (int i = 0; i < dist.Length; i++)
                 if (dist[i] > 0 && (pick < 0 || dist[i] < dist[pick]) && ok(Grid.At(i))) pick = i;

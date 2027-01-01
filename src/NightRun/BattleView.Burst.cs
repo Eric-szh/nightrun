@@ -312,7 +312,8 @@ namespace NightRun
 
             string cal = w != null && w.Caliber == 22 ? "22" : "10", ab = (_shotVariant++ & 1) == 0 ? "a" : "b";
             bool quiet = ShotArt.Quiet(w);
-            string key = "shot_" + cal + (quiet ? "s_" : "_") + ab;
+
+            string key = !quiet && w != null && w.Kind == GunKind.Sniper ? "shot_sniper" : "shot_" + cal + (quiet ? "s_" : "_") + ab;
             MarkLoud();
             ProbeLog.Try("枪声", () =>
             {

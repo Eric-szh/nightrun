@@ -515,29 +515,21 @@ namespace NightRun
         private static void CycleTarget()
         {
             if (_b == null || _b.IsOver || _playing) return;
-            Unit p = _b.Player;
-            var foes = new List<Unit>();
-            foreach (Unit u in _b.Units) if (IsFoe(u) && InSights(p, u)) foes.Add(u);
-            foes.Sort((a, b) =>
-            {
-                int da = Math.Abs(a.Pos.X - p.Pos.X) + Math.Abs(a.Pos.Y - p.Pos.Y), db = Math.Abs(b.Pos.X - p.Pos.X) + Math.Abs(b.Pos.Y - p.Pos.Y);
-                return da != db ? da.CompareTo(db) : a.Id.CompareTo(b.Id);
-            });
-            int at = foes.FindIndex(u => u.Id == _pendTargetId);
-            if (FanOn() && FanAimCell().HasValue) { Pos cur = FanAimCell().Value; at = foes.FindIndex(u => u.Pos == cur); }
-            ClearPending();
-            if (foes.Count == 0) _hint = Loc.T("nightrun.battle.no_foe_in_sight");
+            List<Foe> foes = Foes();
+            int at = foes.FindIndex(f => f.Unit.Id == _pendTargetId);
+            if (FanOn() && FanAimCell().HasValue) { Pos cur = FanAimCell().Value; at = foes.FindIndex(f => f.Unit.Pos == cur); }
+            if (foes.Count == 0) { ClearPending(); _hint = Loc.T("nightrun.battle.no_foe_in_sight"); }
             else if (ShotgunHandNow())
             {
 
-                EnterFan(foes[(at + 1) % foes.Count].Pos);
+                ClearPending();
+                EnterFan(foes[(at + 1) % foes.Count].Unit.Pos);
                 return;
             }
             else
             {
-                Unit next = foes[(at + 1) % foes.Count];
-                _pendTargetId = next.Id;
-                _hint = SelectHint(next, Loc.T("nightrun.battle.select_ready_enter", KeyBinds.Name(KeyBinds.Confirm)));
+                PickFoe(foes[(at + 1) % foes.Count].Unit, Loc.T("nightrun.battle.select_ready_enter", KeyBinds.Name(KeyBinds.Confirm)));
+                return;
             }
             Refresh(false);
         }
@@ -732,7 +724,8 @@ namespace NightRun
             {
                 if (FanOn()) { FanCancel(); return; }
                 Unit pt = PendingTarget();
-                EnterFan(pt != null ? pt.Pos : NearestFoeCell());
+                if (pt == null) pt = NearestPickable();
+                EnterFan(pt != null ? pt.Pos : (Pos?)null);
                 return;
             }
             Unit t = PendingTarget();
@@ -742,21 +735,10 @@ namespace NightRun
                 Attack(t);
                 return;
             }
-            Unit p = _b.Player, best = null;
-            int bestD = int.MaxValue;
-            foreach (Unit u in _b.Units)
-            {
-                if (!IsButtonFoe(u) || !InSights(p, u)) continue;
-                int d = Math.Abs(u.Pos.X - p.Pos.X) + Math.Abs(u.Pos.Y - p.Pos.Y);
-                if (d < bestD) { bestD = d; best = u; }
-            }
+            Unit best = NearestPickable();
+            if (best != null) { PickFoe(best, Loc.T("nightrun.battle.select_ready")); return; }
             ClearPending();
-            if (best == null) _hint = Loc.T("nightrun.battle.no_foe_in_sight");
-            else
-            {
-                _pendTargetId = best.Id;
-                _hint = SelectHint(best, Loc.T("nightrun.battle.select_ready"));
-            }
+            _hint = Loc.T("nightrun.battle.no_foe_in_sight");
             Refresh(false);
         }
 

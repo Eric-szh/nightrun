@@ -317,6 +317,31 @@ namespace NightRun.Rules
 
 
 
+        public List<KeyValuePair<T, int>> Owed()
+        {
+            Loadout lo = _trip();
+            var all = new List<KeyValuePair<T, int>>();
+            for (int k = 0; k < ItemKinds.Count; k++) all.AddRange(Owed((ItemKind)k, _itemsAtStart[k] - lo.Items[k]));
+            return all;
+        }
+
+        private List<KeyValuePair<T, int>> Owed(ItemKind kind, int left)
+        {
+            var list = new List<KeyValuePair<T, int>>();
+            List<T> stacks;
+            if (left <= 0 || !_itemStacks.TryGetValue(kind, out stacks)) return list;
+            foreach (T item in stacks)
+            {
+                if (left <= 0) break;
+                if (item == null) continue;
+                int take = Math.Min(_host.Units(item), left);
+                left -= take;
+                list.Add(new KeyValuePair<T, int>(item, take));
+            }
+            return list;
+        }
+
+
 
 
 
@@ -325,18 +350,14 @@ namespace NightRun.Rules
             Loadout lo = _trip();
             for (int k = 0; k < ItemKinds.Count; k++)
             {
-                int used = _itemsAtStart[k] - lo.Items[k], left = used;
-                List<T> stacks;
-                if (used <= 0 || !_itemStacks.TryGetValue((ItemKind)k, out stacks)) continue;
-                foreach (T item in stacks)
+                int used = _itemsAtStart[k] - lo.Items[k], took = 0;
+                if (used <= 0 || !_itemStacks.ContainsKey((ItemKind)k)) continue;
+                foreach (KeyValuePair<T, int> o in Owed((ItemKind)k, used))
                 {
-                    if (left <= 0) break;
-                    if (item == null) continue;
-                    int take = Math.Min(_host.Units(item), left);
-                    left -= take;
-                    _host.TakeUnits(item, take);
+                    _host.TakeUnits(o.Key, o.Value);
+                    took += o.Value;
                 }
-                _host.Say(BookSay.ItemsSettled, null, used, k, (used - left).ToString());
+                _host.Say(BookSay.ItemsSettled, null, used, k, took.ToString());
             }
             foreach (KeyValuePair<int, int> kv in _ammoAtStart)
             {

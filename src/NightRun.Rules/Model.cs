@@ -2375,8 +2375,6 @@ namespace NightRun.Rules
 
         public int FreeReloadsUsed;
 
-        public bool VolleyUsed, CqbUsed;
-
         public bool ChargeUsed;
 
         public int WalkedRound;
@@ -2846,7 +2844,7 @@ namespace NightRun.Rules
 
         public static BattleAction TwinStrike(int hand, int targetId, int targetId2) { return new BattleAction { Type = ActionType.TwinStrike, Hand = hand, TargetId = targetId, TargetId2 = targetId2 }; }
 
-        public static BattleAction Cqb(int targetId) { return new BattleAction { Type = ActionType.Cqb, TargetId = targetId }; }
+        public static BattleAction Cqb(int targetId, Pos cell) { return new BattleAction { Type = ActionType.Cqb, TargetId = targetId, Cell = cell }; }
 
         public static BattleAction Pry(int targetId) { return new BattleAction { Type = ActionType.Pry, TargetId = targetId }; }
 
@@ -3183,7 +3181,9 @@ namespace NightRun.Rules
 
         LockPartOff, LockLayerOpen, LockPryFailed,
 
-        ArmorMended
+        ArmorMended,
+
+        Feared, FearWorn
     }
 
 
@@ -3305,7 +3305,6 @@ namespace NightRun.Rules
         public int CoverPenalty;
         public bool CornerCover;
         public int VolleyPenalty;
-        public int CqbBonus;
         public int WatchPenalty;
         public int Limit;
         public int AimBonus;
@@ -3378,6 +3377,8 @@ namespace NightRun.Rules
         public Pos Aim;
         public List<Pos> FanCells;
         public List<FanHit> Fan;
+
+        public Dictionary<int, double> FanLost;
 
         public List<StrayOdds> Strays;
     }
@@ -4041,6 +4042,7 @@ namespace NightRun.Rules
         public bool PerkGunShy;
         public bool PerkShed;
         public bool GrudgeHere;
+        public bool GrudgeAllies;
 
         public int EnemyArmored;
 

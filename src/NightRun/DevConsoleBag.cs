@@ -147,8 +147,15 @@ namespace NightRun
                     if (!ok) return "模组设置没登记上（见 log）";
                     break;
                 case "shoulder":
-                    if (v != "0" && v != "1") { ok = false; return "modcfg shoulder 0|1"; }
-                    ok = ModSettings.DevSetShoulder(v == "1");
+                    if (v == "next") { BattleView.DevHeavyNext(); break; }
+                    int mode;
+                    if (!int.TryParse(v, out mode) || mode < 0 || mode > 3) { ok = false; return "modcfg shoulder 0 关闭|1 完整|2 快速|3 自动|next 自动时下一次出完整的"; }
+                    ok = ModSettings.DevSetShoulder((ShoulderMode)mode);
+                    if (!ok) return "模组设置没登记上（见 log）";
+                    break;
+                case "quickview":
+                    if (v != "0" && v != "1") { ok = false; return "modcfg quickview 0 越肩|1 高角度"; }
+                    ok = ModSettings.DevSetQuickHigh(v == "1");
                     if (!ok) return "模组设置没登记上（见 log）";
                     break;
                 case "burst":
@@ -644,14 +651,14 @@ namespace NightRun
             if (bag == null || bag.rectTransform == null || btn == null) { line = "量不到外出窗口或关闭按钮"; return false; }
             RectTransform rt = bag.rectTransform;
             Canvas c = rt.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(c);
             Vector2 tl = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(Vector3.zero));
             Vector2 br = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(new Vector3(bag.widthPixels, -bag.heightPixels, 0f)));
             float bagRight = Mathf.Max(tl.x, br.x), bagBottom = Screen.height - Mathf.Min(tl.y, br.y), bagTop = Screen.height - Mathf.Max(tl.y, br.y);
             var corners = new Vector3[4];
             ((RectTransform)btn.transform).GetWorldCorners(corners);
             Canvas bc = btn.GetComponentInParent<Canvas>();
-            Camera bcam = bc != null && bc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? bc.rootCanvas.worldCamera : null;
+            Camera bcam = WindowArea.CamOf(bc);
             Vector2 b0 = RectTransformUtility.WorldToScreenPoint(bcam, corners[0]), b2 = RectTransformUtility.WorldToScreenPoint(bcam, corners[2]);
             float left = Mathf.Min(b0.x, b2.x), bottom = Screen.height - Mathf.Min(b0.y, b2.y);
             bool beside = left >= bagRight - 1f && left - bagRight <= 12f && Mathf.Abs(bottom - bagBottom) <= 2f;
@@ -779,7 +786,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas sc = rt.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             float left = RectTransformUtility.WorldToScreenPoint(cam, c[0]).x;
 
             float want = RectTransformUtility.WorldToScreenPoint(cam, host.TransformPoint(new Vector3(24f - 960f, 0f, 0f))).x;
@@ -795,7 +802,7 @@ namespace NightRun
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
             Canvas sc = rt.GetComponentInParent<Canvas>();
-            Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Camera cam = WindowArea.CamOf(sc);
             bottom = Screen.height - RectTransformUtility.WorldToScreenPoint(cam, c[0]).y;
             return true;
         }
@@ -934,7 +941,7 @@ namespace NightRun
 
                 bool above = hostRoot == null || root == hostRoot || root.sortingOrder > hostRoot.sortingOrder || root.renderMode == RenderMode.ScreenSpaceOverlay || root.name.Contains("Dock");
                 if (!above) continue;
-                Camera cam = root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
+                Camera cam = WindowArea.CamOf(root);
                 if (!RectTransformUtility.RectangleContainsScreenPoint(g.rectTransform, pos, cam)) continue;
                 count++;
                 sb.Append("cover|").Append(root.name).Append(':').Append(root.sortingOrder).Append('|').Append(DevLayoutExport.DevPath(g.transform, 3).Replace("|", "/"))
@@ -1004,7 +1011,7 @@ namespace NightRun
                 else continue;
                 if (rt == null) continue;
                 Canvas sc = rt.GetComponentInParent<Canvas>();
-                Camera cam = sc != null && sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+                Camera cam = WindowArea.CamOf(sc);
                 string invName = (grid != null ? "grid " : "slot ") + DevLayoutExport.DevPath(rt, 1);
                 foreach (KeyValuePair<string, Vector3> kv in pts)
                 {

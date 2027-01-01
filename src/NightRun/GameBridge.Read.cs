@@ -8,7 +8,9 @@ namespace NightRun
     internal static partial class GameBridge
     {
 
-        internal static long Worth(GameItem item) { return (long)item.unitValue * Math.Max(1, item.unitCount); }
+        internal static long Worth(GameItem item) { return Worth(item, Math.Max(1, item.unitCount)); }
+
+        internal static long Worth(GameItem item, int units) { return (long)item.unitValue * units; }
 
 
 
@@ -175,13 +177,7 @@ namespace NightRun
             if (EmporiumEntry.Instance == null) return list;
             PlaceQuery<GameItem> save = ItemPlaces.Ask(PlaceRules.PresetSave);
             var all = new List<GameItem>(save.Gather());
-            var inner = new HashSet<GameItem>();
-            foreach (GameItem item in all)
-            {
-                if (item.IsTag("BACKPACK_TAG")) continue;
-                foreach (GameItem child in item.FindAllChildItems()) inner.Add(child);
-            }
-            foreach (GameItem s in ItemPlaces.Stored()) inner.Remove(s);
+            HashSet<GameItem> inner = PlaceRules.PresetInner(all, x => x.IsTag("BACKPACK_TAG"), x => x.FindAllChildItems(), ItemPlaces.Stored());
             foreach (GameItem item in all)
             {
                 if (item.IsTag("BACKPACK_TAG") || inner.Contains(item) || !save.Is(item)) continue;
