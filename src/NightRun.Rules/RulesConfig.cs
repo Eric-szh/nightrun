@@ -485,6 +485,22 @@ namespace NightRun.Rules
         public int SweepMaxTargets = 3;
         public int SweepSwitchPenalty = 10;
 
+
+
+        public int LaserSightKickPct = 10;
+
+        public int CloseBurstRange = 3, CloseBurstShots = 2;
+
+        public int HiddenBodyGrace = 3;
+
+        public int QuietSniperRange = 6, QuietSniperAlertLo = 8, QuietSniperAlertHi = 12;
+
+        public int LongScopeRange = 6, LongScopeGlint = 3;
+
+        public int MagSleeveReload = 1;
+
+        public int LinkRange = 2, LinkPct = 50, LinkRounds = 1;
+
         public int GunJamReliabilityZero = 70;
 
         public int GunJamPermillePerPoint = 2;

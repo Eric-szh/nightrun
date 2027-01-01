@@ -125,7 +125,9 @@ namespace NightRun.Rules
                     if (asked >= Most) { Say(b, d.What + "：一回合问满 " + Most + " 次，轮到下一个"); return false; }
                     CommandState may = b.States.Get<CommandState>();
                     FoeReply wait;
-                    s = AllyMind.Ask(b, d, u, can, ++asked, may != null && may.MayWait, out wait);
+
+                    wait = null;
+                    s = b.Doorway(u.Pos) && can.Moves.Count > 0 ? AllyMind.StepOff(b, d, u, can) : AllyMind.Ask(b, d, u, can, ++asked, may != null && may.MayWait, out wait);
                     if (wait != null) { b.Running.Waits = new List<FoeReply> { wait }; return true; }
                 }
                 if (s == null) return false;

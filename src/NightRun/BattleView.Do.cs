@@ -35,6 +35,7 @@ namespace NightRun
             if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave || a.Type == ActionType.Shed) ProbeLog.Try("收起箱子窗口", () => { LootWindow.Close(); LockWindow.Close(); });
 
             if ((a.Type == ActionType.Leave || a.Type == ActionType.Shed) && BattleTalks.Waiting(_b)) { Refresh(false); return false; }
+            RememberDrawnWalk(a);
             PlayScreen.Begin();
             bool ok = RecApply(a);
             if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));

@@ -19,9 +19,10 @@ namespace NightRun.Rules
                 (d, v, at) => Fn<Func<Dictionary<string, object>, object>>(d, v, at, x => d.Person.Refuse = x)),
             Opt("trade", "", "和他买卖：一个字典，写法同 open_trade（name、who、look 不写就用他自己的），另外能写 text（按钮上的字，不写是“交易”）；或者函数 Func<Dictionary<string, object>, object>，每次点他时叫，交回这样一个字典，交回 null 就没有这个按钮", "Trade with him: a dictionary with the parameters of open_trade (name, who and look default to his own), plus text (words on the button, Trade if left out); or a Func<Dictionary<string, object>, object> called on every click that returns one, null for no button", (d, v, at) => d.Person.Trade = ReadCounterOf(d, v, at, true)),
             Opt("swap", "", "拿东西和他换：写法同 trade，里面照 open_handover 写，另外能写 times（一趟换几次，不写是 1）；按钮不写 text 是“交换”", "Swap goods with him: same as trade, with the parameters of open_handover, plus times (how many swaps per trip, default 1); the button says Swap without text", (d, v, at) => d.Person.Swap = ReadCounterOf(d, v, at, false)),
-            Opt("options", "", "对话框里的按钮，一个一个字典，最多 5 个，写法同 register_event 的 choices", "Buttons in the dialog, one dictionary each, at most 5, same format as choices in register_event", (d, v, at) =>
+            Opt("options", "", "对话框里的按钮，一个一个字典，最多 5 个，写法同 register_event 的 choices，另外能写 first（写真：排在“交易”“交换”前面）；或者函数 Func<Dictionary<string, object>, object>，每次点他时叫，交回一串这样的字典，交回 null 就没有", "Buttons in the dialog, one dictionary each, at most 5, same format as choices in register_event, plus first (true puts it before Trade and Swap); or a Func<Dictionary<string, object>, object> called on every click that returns a list of them, null for none", (d, v, at) =>
             {
-                foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, v, at)) Choice.Read(d, r.Value, r.Key + ".");
+                if (v is Func<Dictionary<string, object>, object>) return;
+                foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, v, at)) Choice.Read(d, WithoutFirst(r.Value), r.Key + ".");
             }),
             Opt("look", "", "立绘：你模组的一张图，或者原版顾客立绘的名字，比如 maleScav1", "The portrait: an image of your mod, or the name of a base game customer portrait such as maleScav1", (d, v, at) => Text(d, v, at, x => d.Person.Look = x)),
             Opt("piece", "", "战场上的图，写成 \"模组 id:图名\"，放在你模组的 Textures/Items 里；不写照 enemy 的样子", "Battle picture as \"mod_id:picture\", from Textures/Items in your mod; looks like enemy if left out", (d, v, at) => Text(d, v, at, x => d.Person.Piece = x)),
@@ -33,6 +34,16 @@ namespace NightRun.Rules
             Flag("always", "", "写真：这一组来人时他固定在，不占站上写的那个数；不写是假", "true: he is always there when his group comes, on top of the number on the station; default false", (d, x) => d.Person.Always = x),
             Opt("when", "", "函数 Func<Dictionary<string, object>, bool>：出发时问一次，这一趟来不来；拿到的值和 depart 一样。不写就是来", "A Func<Dictionary<string, object>, bool>: asked once on departure, whether he can come on this trip; gets the same values as depart. Always if left out",
                 (d, v, at) => Fn<Func<Dictionary<string, object>, bool>>(d, v, at, x => d.Person.When = x)));
+
+
+        private static Dictionary<string, object> WithoutFirst(Dictionary<string, object> row)
+        {
+            object v;
+            if (!row.TryGetValue("first", out v) || !(v is bool)) return row;
+            var d = new Dictionary<string, object>(row);
+            d.Remove("first");
+            return d;
+        }
 
 
         internal static Dictionary<string, string> PersonHelp()
@@ -83,7 +94,7 @@ namespace NightRun.Rules
                 row.TryGetValue("options", out options);
                 p.Options = new Dictionary<string, object> { { "who", p.NameKey }, { "look", p.Look }, { "choices", options } };
                 foreach (object line in new[] { p.Hello, p.Again })
-                    if (line != null) DialogDef.Read(p.Source, new Dictionary<string, object>(p.Options) { { "lines", line is Delegate ? "x" : line } }, d.Fail, true);
+                    if (line != null) DialogDef.Read(p.Source, new Dictionary<string, object>(p.Options) { ["lines"] = line is Delegate ? "x" : line, ["choices"] = options is Delegate ? null : options }, d.Fail, true);
                 foreach (object line in new[] { p.Hello, p.Again })
                     if (line is Delegate && !(line is Func<Dictionary<string, object>, object>)) d.Fail("hello、again：函数的类型不对，看 person_fields 里写的");
             }

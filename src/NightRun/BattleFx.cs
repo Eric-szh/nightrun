@@ -979,6 +979,9 @@ namespace NightRun
             m._halfTurns = 4f;
         }
 
+
+        internal float WalkLeft { get { return _walk - _t; } }
+
         private Vector2[] _way;
 
         public static Motion Begin(RectTransform rt, Vector2 from, int cells, float walk, float hop, Vector2 lunge, float shake, Vector2[] way = null)
@@ -1088,10 +1091,23 @@ namespace NightRun
     }
 
 
-    internal class BattleCell : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    internal class BattleCell : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
         public int X;
         public int Y;
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (BattleView.BlockClick("格子")) return;
+            bool right = eventData.button == PointerEventData.InputButton.Right;
+            if (right || eventData.button == PointerEventData.InputButton.Left) ProbeLog.Try("格子按下", () => BattleView.OnCellDown(X, Y, right));
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Middle) return;
+            ProbeLog.Try("格子松手", BattleView.OnCellUp);
+        }
 
         public void OnPointerClick(PointerEventData eventData)
         {

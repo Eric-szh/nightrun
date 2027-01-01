@@ -452,6 +452,14 @@ namespace NightRun
         }
 
 
+        internal static void ReadTemp(GameItem g, string id, Action<GameItem> read)
+        {
+            if (g == null) return;
+            try { read(g); }
+            finally { try { g.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + id + " 出错：" + e.Message); } }
+        }
+
+
 
 
 
@@ -466,7 +474,7 @@ namespace NightRun
 
         public static GameItem SpawnById(string id, int condition = 0, int purity = 0, int nth = 0)
         {
-            return Claim(CreateById(id, condition, purity, nth));
+            return Honest(Claim(CreateById(id, condition, purity, nth)));
         }
 
 
@@ -703,9 +711,9 @@ namespace NightRun
                 if (!NormalMachineArt.TryGetValue(baseId, out art))
                 {
                     GameItem tmp = DirectoryMaster.Item(baseId, false);
-                    art = tmp != null && !string.IsNullOrEmpty(tmp.spriteAtlasPath) && !string.IsNullOrEmpty(tmp.spritePath)
-                        ? new[] { tmp.spriteAtlasPath, tmp.spritePath } : null;
-                    if (tmp != null) { try { tmp.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + baseId + " 出错：" + e.Message); } }
+                    string[] read = null;
+                    ReadTemp(tmp, baseId, t => { if (!string.IsNullOrEmpty(t.spriteAtlasPath) && !string.IsNullOrEmpty(t.spritePath)) read = new[] { t.spriteAtlasPath, t.spritePath }; });
+                    art = read;
                     NormalMachineArt[baseId] = art;
                     ProbeLog.Line("[奇物] 废弃机器用 " + baseId + " 的图：" + (art == null ? "读不到" : art[0] + " / " + art[1]));
                 }
@@ -791,7 +799,7 @@ namespace NightRun
             for (int i = 0; i < count; i++)
             {
                 string table = tables[rng.Next(tables.Length)];
-                GameItem item = ModHelper.SpawnFromLootTable(table);
+                GameItem item = Honest(ModHelper.SpawnFromLootTable(table));
                 if (item == null)
                 {
                     ProbeLog.Line("[战利品] 表 " + table + " 没抽出东西");

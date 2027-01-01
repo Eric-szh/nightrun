@@ -21,6 +21,7 @@ namespace NightRun.Rules
             new Simple<SitePerson>("person", "站上的人", SiteFields.PersonHelp, SiteFields.ReadPerson, people => { ModFoes.Replace(Foes().Concat(people.Select(p => p.Foe))); StandingPeople.Replace(people); }),
             new Simple<SiteJob>("job", "委托", SiteFields.JobHelp, SiteFields.ReadJob, SiteJobs.Replace),
             new Simple<SiteEvent>("event", "事件", SiteFields.EventHelp, SiteFields.ReadEvent, SiteEvents.Replace),
+            new Simple<CampOrder>("camp_order", "营地订货单", SiteFields.CampOrderHelp, SiteFields.ReadCampOrder, CampOrders.Replace),
             new Shelf("site", "地点", SiteFields.Help, CloseSites, () => { _results.Clear(); Sites.Replace(new List<SiteDef>()); }),
         };
 
@@ -31,6 +32,7 @@ namespace NightRun.Rules
             {
                 { "register_site_moment", new Action<string, string, string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(Moment) },
                 { "site_moment_fields", new Func<string, Dictionary<string, string>>(TripPorts.Help) },
+                { "camp_orders", new Func<Dictionary<string, object>[]>(CampOrders.List) },
             };
             foreach (Shelf s in Shelves)
             {

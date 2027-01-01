@@ -407,7 +407,8 @@ namespace NightRun.Rules
 
         public static int ReloadCostWith(WeaponSpec w, bool spareMag, RulesConfig c)
         {
-            return Math.Max(0, w.ReloadCost - (spareMag && w.IsGun ? SpareMagSaves(c) : 0));
+            int cost = w.PartFx.QuickReload ? Math.Min(w.ReloadCost, c.MagSleeveReload * c.CostOther) : w.ReloadCost;
+            return Math.Max(0, cost - (spareMag && w.IsGun ? SpareMagSaves(c) : 0));
         }
 
         public static int SpareMagSaves(RulesConfig c) { return c.SpareMagReload * c.CostOther; }

@@ -26,7 +26,6 @@ namespace NightRun
 
         internal static string CoverKey(int x, int y)
         {
-            if (_b.TippedShelves.Contains(new Pos(x, y))) return ShelfDownKey;
             if (InCartel) return CartelCoverKey(x, y);
             if (InUpper) return UpperFurnitureKey(x, y) ?? UpperCoverKey();
             if (!InDen) return "nr_cover";

@@ -43,7 +43,7 @@ namespace NightRun.Rules
             if (form == GroundForm.Patch) return true;
 
             return !(b.Units.Exists(u => !u.Escaped && u.Pos == c) || b.Doors.Exists(d => d.Pos == c) || b.Holes.Exists(o => o.Pos == c)
-                || c == b.Entry || b.HasExit && c == b.Exit || b.HasBackDoor && c == b.BackDoor
+                || b.Doorway(c) || b.HasBackDoor && c == b.BackDoor
                 || b.TrapAt(c) != null || b.FoeTrapAt(c) != null || all.Exists(p => p.Covers(c) && p.Kind.Form != GroundForm.Patch));
         }
 
@@ -83,7 +83,7 @@ namespace NightRun.Rules
         private static bool BlocksWay(Battle b, Grid g, Pos c)
         {
             var boxes = new List<Pos>();
-            foreach (Container k in b.Containers) if (b.Grid.InBounds(k.Pos)) boxes.Add(k.Pos);
+            foreach (Container k in b.Containers) if (!k.Cover && b.Grid.InBounds(k.Pos)) boxes.Add(k.Pos);
             foreach (Machine m in b.Machines) boxes.Add(m.Pos);
             foreach (ShutterSwitch s in b.Switches) boxes.Add(s.Pos);
             string why;
@@ -182,7 +182,7 @@ namespace NightRun.Rules
         }
 
 
-        private static PoolsState.Pool Fresh(GroundKind k)
+        internal static PoolsState.Pool Fresh(GroundKind k)
         {
             return new PoolsState.Pool { KindId = k.Id, Kind = k, Source = k.Source, Owner = RoomsOwn, Damage = k.Damage, Pain = k.Ache, Radius = k.Radius, Spare = GroundKind.SpareNo(k.Spare), HpMax = k.Durability, Leave = (int)k.Leave };
         }
@@ -201,14 +201,58 @@ namespace NightRun.Rules
 
         internal static void LayToppled(this Battle b, PoolsState.Pool was, Topple t, List<Pos> cells)
         {
+            foreach (PoolsState.Pool p in ToppledPieces(b, was, t, cells)) { PoolsState.Pool piece = p; piece.Leave = was.Leave; Put(b, piece, p.Pos); }
+            GroundCall(b, was.Kind.Gone, was, null, "toppled");
+        }
+
+
+        private static List<PoolsState.Pool> ToppledPieces(Battle b, PoolsState.Pool was, Topple t, List<Pos> cells)
+        {
+            var pieces = new List<PoolsState.Pool>();
+            Battle trial = b.Clone(1);
+            Func<GroundKind, Pos, bool> add = (k, at) =>
+            {
+                if (!CanToppleOnto(trial, k, at)) return false;
+                Put(trial, Fresh(k), at);
+                PoolsState.Pool p = Fresh(k);
+                p.Pos = at;
+                pieces.Add(p);
+                return true;
+            };
             GroundKind one = ToppledInto(b, was, "into", t.Into, 1), two = t.IntoWide != null ? ToppledInto(b, was, "into_wide", t.IntoWide, 2) : null;
+            if (t.IntoTall != null && cells.Count == 2 && cells[0].X == cells[1].X)
+            {
+                GroundKind up = ToppledInto(b, was, "into_tall", t.IntoTall[0], 1), low = ToppledInto(b, was, "into_tall", t.IntoTall[1], 1);
+                Pos top = cells[0].Y < cells[1].Y ? cells[0] : cells[1], bottom = cells[0].Y < cells[1].Y ? cells[1] : cells[0];
+                Battle both = b.Clone(1);
+                if (up != null && low != null && CanToppleOnto(both, up, top))
+                {
+                    Put(both, Fresh(up), top);
+                    if (CanToppleOnto(both, low, bottom))
+                    {
+                        add(up, top);
+                        add(low, bottom);
+                        return pieces;
+                    }
+                }
+            }
             for (int i = 0; i < cells.Count; i++)
             {
                 bool pair = two != null && i + 1 < cells.Count && cells[i].Y == cells[i + 1].Y;
-                if (pair && Drop(b, was, two, cells[i].X < cells[i + 1].X ? cells[i] : cells[i + 1])) i++;
-                else if (one != null) Drop(b, was, one, cells[i]);
+                if (pair && add(two, cells[i].X < cells[i + 1].X ? cells[i] : cells[i + 1])) i++;
+                else if (one != null) add(one, cells[i]);
             }
-            GroundCall(b, was.Kind.Gone, was, null, "toppled");
+            return pieces;
+        }
+
+
+        internal static List<PoolsState.Pool> ShelfPieces(this Battle b, Pos c, Pos d, List<Pos> cells)
+        {
+            Topple t = Topple.Shelf(b);
+            t.ShelfFacing(d);
+            Battle freed = b.Clone(1);
+            freed.ShelfGone(c);
+            return ToppledPieces(freed, default(PoolsState.Pool), t, cells);
         }
 
 
@@ -221,14 +265,10 @@ namespace NightRun.Rules
         }
 
 
-        private static bool Drop(Battle b, PoolsState.Pool was, GroundKind k, Pos at)
+        private static bool CanToppleOnto(Battle b, GroundKind k, Pos at)
         {
             string no = CannotLay(b, k, at);
-            if (no != null && no != "limit") return false;
-            PoolsState.Pool p = Fresh(k);
-            p.Leave = was.Leave;
-            Put(b, p, at);
-            return true;
+            return no == null || no == "limit";
         }
 
 
@@ -302,6 +342,7 @@ namespace NightRun.Rules
         {
             List<PoolsState.Pool> all = PoolsState.All(b);
             all.RemoveAll(q => q.KindId != null && q.No == p.No);
+            if (p.Kind.Form == GroundForm.Cover) b.CoverGone(p.Pos);
             PoolsState.Keep(b, all);
             if (p.Kind.Solid) b.SetTerrain(p, Terrain.Floor);
         }

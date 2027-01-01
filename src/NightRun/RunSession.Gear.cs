@@ -113,6 +113,13 @@ namespace NightRun
         }
 
 
+        private static string KickCellsNote(HandOption o)
+        {
+            if (o.Held == null || !KickCells.Has(o.Held.Weapon)) return "";
+            return "（后坐力控制 " + o.Held.Weapon.RecoilControl + "，后坐力格 " + KickCells.Cap(Cfg, o.Held.Weapon) + "）";
+        }
+
+
 
 
 
@@ -135,7 +142,7 @@ namespace NightRun
                     ProbeLog.Try("吃电池的武器换下手：电落账", () => GameBridge.SettleCell(off, Cfg));
                 }
                 if (h == 0) _carried.Left = now[h]; else _carried.Right = now[h];
-                ProbeLog.Line("[装备] " + (h == 0 ? "左手" : "右手") + " → " + (now[h] < 0 ? "空" : _carried.Options[now[h]].Name));
+                ProbeLog.Line("[装备] " + (h == 0 ? "左手" : "右手") + " → " + (now[h] < 0 ? "空" : _carried.Options[now[h]].Name + KickCellsNote(_carried.Options[now[h]])));
 
                 if (fighting && now[h] >= 0)
                 {

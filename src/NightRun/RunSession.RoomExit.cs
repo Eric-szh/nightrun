@@ -106,6 +106,7 @@ namespace NightRun
                     case ExitStep.Remember:
 
                         node.Memory = b.Remember(node.Memory);
+                        CoverFinds.Forget(node, b);
                         ProbeLog.Line("[路线] 记住 #" + node.Id + "：不在的人 " + node.Memory.GoneUnits.Count + " 个，搜过的箱子 "
                             + node.Memory.SearchedContainers.Count + " 个，鼠洞还剩 " + node.Memory.Reinforcements + " 只");
                         return true;

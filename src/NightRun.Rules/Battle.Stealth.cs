@@ -96,6 +96,15 @@ namespace NightRun.Rules
             return false;
         }
 
+
+        internal void HideBody(Unit t)
+        {
+            if (!Cfg.Stealth || _alertGrace >= 0 || _alertDowned || t.Pest) return;
+            foreach (Unit u in Units) if (u != t && !u.IsAlly && !u.Pest && u.Down) return;
+            WeaponSpec w = StruckState.GunOf(this, t);
+            if (w != null && w.PartFx.HidesBody) _alertGrace = Math.Max(0, Cfg.AlertDownedGrace) + Cfg.HiddenBodyGrace;
+        }
+
         private bool AnyoneDowned()
         {
             if (_alertDowned) return true;
@@ -177,6 +186,7 @@ namespace NightRun.Rules
                 case AlertSource.Bash:
                 case AlertSource.Switch: return Ways.AlertPry;
                 case AlertSource.Miss:
+                case AlertSource.Sniper:
                 case AlertSource.Mate: return Ways.AlertMiss;
                 case AlertSource.Junk:
                 case AlertSource.Casing:
@@ -400,6 +410,7 @@ namespace NightRun.Rules
             {
                 case AlertSource.Miss:
                 case AlertSource.Mate: return Span(source, Cfg.AlertMissLo, Cfg.AlertMissHi);
+                case AlertSource.Sniper: return Span(source, Cfg.QuietSniperAlertLo, Cfg.QuietSniperAlertHi);
                 case AlertSource.Crowbar:
                 case AlertSource.Bash:
                 case AlertSource.Switch: return Span(source, Cfg.AlertCrowbarLo, Cfg.AlertCrowbarHi);

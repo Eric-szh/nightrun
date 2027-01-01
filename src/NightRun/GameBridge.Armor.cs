@@ -126,8 +126,26 @@ namespace NightRun
         {
             if (gun == null) return false;
             foreach (GameItem child in gun.FindAllChildItems())
-                if (child != null && Abilities.IsWatchSight(child.identifier)) return true;
+                if (child != null && Abilities.IsWatchSight(child.identifier, PartFxOf(child))) return true;
             return false;
+        }
+
+
+        internal static GunPart PartFxOf(GameItem part)
+        {
+            return GunParts.Of(part.identifier, StrTag(part, GunParts.FxTag), name =>
+            {
+                if (_calLogged.Add("fx|" + part.identifier + "|" + name))
+                    ProbeLog.Line("[装备] " + part.identifier + " 的 " + GunParts.FxTag + " 里有 \"" + name + "\"，不认识，跳过这一个");
+            });
+        }
+
+
+        internal static GunPart FittedFx(GameItem gun)
+        {
+            GunPart p = GunPart.None;
+            foreach (GameItem child in gun.FindAllChildItems()) if (child != null) p |= PartFxOf(child);
+            return p;
         }
 
 

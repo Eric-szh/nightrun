@@ -19,6 +19,7 @@ namespace NightRun
             if (_b == null || RealInputBlocked) return;
             if (entering) { _hoverX = x; _hoverY = y; }
             else if (_hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; }
+            if (entering && _drag != null) DragTo(new Pos(x, y));
             Refresh(false);
         }
 
@@ -439,6 +440,7 @@ namespace NightRun
             List<Pos> lit = _hoverX >= 0 ? PoolsState.Span(_b, new Pos(_hoverX, _hoverY)) : null;
             Dictionary<Pos, Color> pools = PoolTints();
             HashSet<Pos> trapCells = TrapCells();
+            HashSet<Pos> ramCone = RamConeShown();
             HashSet<Pos> erStand, erSee;
             ErraticShown(out erStand, out erSee);
             Unit target = Target();
@@ -473,6 +475,7 @@ namespace NightRun
                     if (pools.TryGetValue(c, out Color poolCol)) col = PoolOver(col, poolCol);
                     Color? trapCol = TrapTint(c, trapCells);
                     if (trapCol.HasValue) col = trapCol.Value;
+                    if (ramCone.Contains(c)) col = _b.UnitAt(c) != null && !_b.UnitAt(c).Down ? TintThreat : TintBlast;
                     if (target != null && c == target.Pos) col = TintTarget;
                     if (_pendMove && c == _pendMovePos) col = TintTarget;
                     if (IntroBareCell(c)) col = TintNone;

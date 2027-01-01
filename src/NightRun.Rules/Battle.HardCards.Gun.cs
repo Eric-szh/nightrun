@@ -197,17 +197,23 @@ namespace NightRun.Rules
             if (sy != 0) cands.Add(new Pos(at.X, at.Y + sy));
             foreach (Pos c in cands)
             {
-                if (!Grid.InBounds(c) || Grid.Get(c) != Terrain.HalfCover || c == from) continue;
-                bool special = Alarm != null && Alarm.Cell == c;
-                foreach (Container k in Containers) if (k.Pos == c) special = true;
-                foreach (Machine m in Machines) if (m.Pos == c) special = true;
-                foreach (ShutterSwitch w in Switches) if (w.Pos == c) special = true;
-                PoolsState.Pool? laid = PoolsState.Thing(this, c);
-                if (special || laid != null && laid.Value.Kind.Sturdy) continue;
+                if (c == from || !Blastable(c)) continue;
                 cell = c;
                 return true;
             }
             return false;
+        }
+
+
+        public bool Blastable(Pos c)
+        {
+            if (!Grid.InBounds(c) || Grid.Get(c) != Terrain.HalfCover) return false;
+            if (Alarm != null && Alarm.Cell == c) return false;
+            foreach (Container k in Containers) if (k.Pos == c && !k.Cover) return false;
+            foreach (Machine m in Machines) if (m.Pos == c) return false;
+            foreach (ShutterSwitch w in Switches) if (w.Pos == c) return false;
+            PoolsState.Pool? laid = PoolsState.Thing(this, c);
+            return laid == null || !laid.Value.Kind.Sturdy;
         }
 
 

@@ -40,7 +40,14 @@ namespace NightRun.Rules
             Pay(actor, q);
             if (light) h.SpendFreeLight(actor, w);
             int nth = b.Attacked(actor);
-            b.ResolveAttack(AttackSpecs.Melee(b, actor, w, q.Plan.Target, a.Hand, light, power, knock, nth));
+            b.ResolveAttack(AttackSpecs.Melee(b, actor, w, q.Plan.Target, SwingHand(actor, a), light, power, knock, nth));
+        }
+
+
+        private static int SwingHand(Unit actor, BattleAction a)
+        {
+            int picked = a.Picked - 1;
+            return a.Hand < 0 && picked >= 0 && actor.Hands[picked] == null ? picked : a.Hand;
         }
 
 

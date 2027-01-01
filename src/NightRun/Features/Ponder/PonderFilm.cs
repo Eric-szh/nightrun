@@ -112,6 +112,9 @@ namespace NightRun
         }
 
 
+        internal Battle Opening { get { return Snaps.FindLast(s => s.At <= 0f).In; } }
+
+
         private static readonly string[] OnHand = { "reload", "ammo", "mode" };
 
         private static bool InHand(string where)
@@ -157,7 +160,7 @@ namespace NightRun
                 case PonderKind.Do: case PonderKind.Foe: Do(beat); break;
                 case PonderKind.Reset: Wipes.Add(_t); goto case PonderKind.Hold;
                 case PonderKind.Hold: Snap(beat.Now); _t += 0.5f; break;
-                case PonderKind.Put: Snap(beat.Now); _t += 0.3f; break;
+                case PonderKind.Put: Snap(beat.Now); if (_t > 0f) _t += 0.3f; break;
                 case PonderKind.Tag:
                     _tagged = beat.Tag == null ? -1 : beat.Tag.Value.Who;
                     Tags.Add(new KeyValuePair<float, PonderTag?>(_t, beat.Tag));

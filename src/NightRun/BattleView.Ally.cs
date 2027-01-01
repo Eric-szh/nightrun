@@ -147,7 +147,13 @@ namespace NightRun
             var more = new List<string>();
             if (pack != null) more.AddRange(TurretItem.TreeRows(pack.Item, pack.Marks));
             more.AddRange(AllyRows(u));
-            foreach (StatusEntry e in StatusList.Ours(_b, u)) if (e.Key != "chase" && (e.Key != "cold" || u.FeelsPain)) more.Add(Lb(e.Name) + " " + e.Tip.Split('\n')[0]);
+            foreach (StatusEntry e in StatusList.Ours(_b, u))
+            {
+                if (e.Key == "chase" || e.Key == "cold" && !u.FeelsPain) continue;
+
+                string line = e.Tip.Split('\n')[0];
+                more.Add(line.StartsWith(e.Name, System.StringComparison.Ordinal) ? Lb(e.Name) + line.Substring(e.Name.Length) : Lb(e.Name) + " " + line);
+            }
             if (more.Count > 0) { rows.Add(Rule); rows.AddRange(more); }
             return TableTip + string.Join("\n", rows.ToArray());
         }

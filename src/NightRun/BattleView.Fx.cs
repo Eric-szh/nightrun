@@ -72,14 +72,19 @@ namespace NightRun
         private static FxPoint FxEnd(ShotPath p) { return FxAt(p.To.OnChest); }
 
 
-        private static void FxSparks(FxPoint at, FxPoint from)
+        private static void FxSparks(FxPoint at, FxPoint from) { FxSplash(ShotArt.Fire, at, from); }
+
+
+        private static void FxDust(FxPoint at, FxPoint from) { FxSplash(ShotArt.Dust, at, from); }
+
+        private static void FxSplash(Color[] colors, FxPoint at, FxPoint from)
         {
             if (_strike != null) return;
 #if !NR_RELEASE
             DevSparks++;
 #endif
             ShotSpot a = at.Spot, b = from.Spot;
-            ShotFx.Spawn(_fxLayer, "nightrun_sparks", _ox, _oy, _cell, (pen, t) => ShotArt.Splash(pen, ShotArt.Fire, a, b, t));
+            ShotFx.Spawn(_fxLayer, "nightrun_sparks", _ox, _oy, _cell, (pen, t) => ShotArt.Splash(pen, colors, a, b, t));
         }
 
 

@@ -55,6 +55,7 @@ namespace NightRun
         private FigurePosture _posture;
 
         private double? _point;
+        private bool _lowered;
 
         private Image _body, _rim;
         private FigureCel _drawn;
@@ -106,6 +107,8 @@ namespace NightRun
         }
 
         internal void Point(double? angle) { if (angle != _point) { _point = angle; Paint(); } }
+
+        internal void Lower(bool lowered) { if (lowered != _lowered) { _lowered = lowered; _drawn = null; Paint(); } }
 
         private bool Idle { get { return _motion == null || _motion.Adds; } }
 
@@ -195,7 +198,10 @@ namespace NightRun
                 Vector2 now = ((RectTransform)transform).anchoredPosition, d = now - _was;
                 _was = now;
                 if (d.sqrMagnitude > 0.01f) _angle = FigureView.Of(new Vector2(d.x, -d.y));
-                if ((_walk -= dt) <= 0f) Rest();
+
+                Motion mover = GetComponent<Motion>();
+                if (mover != null && mover.WalkLeft > 0f) _walk = mover.WalkLeft;
+                else if ((_walk -= dt) <= 0f) Rest();
             }
             else if (_motion != null && !_stay && _clock >= _motion.Seconds) Rest();
             int was = _frame, at = (_motion ?? _look.Stand).FrameAt(_clock);
@@ -223,7 +229,12 @@ namespace NightRun
         }
 
 
-        private FigurePosture PostureIn(bool? crouch) { return crouch == null ? _posture : _look.In3D(_posture, crouch.Value); }
+        private FigurePosture PostureIn(bool? crouch)
+        {
+            FigurePosture p = crouch == null ? _posture : _look.In3D(_posture, crouch.Value);
+            p.Lowered = _lowered;
+            return p;
+        }
 
         internal bool Walks { get { return _walk > 0f; } }
 

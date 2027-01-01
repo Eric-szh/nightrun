@@ -30,6 +30,9 @@ namespace NightRun
         private static void DrawCoverMark(Pos at, string key, float px, float py)
         {
             DevCoverMarks.Remove(at);
+            DevCrateMarks.Remove(at);
+
+            if (Finds(at)) { if (DrawMark(key, ColCrateMark, px, py)) DevCrateMarks[at] = key; return; }
             if (DrawMark(key, ColCoverMark, px, py)) DevCoverMarks[at] = key;
         }
 
@@ -57,10 +60,32 @@ namespace NightRun
 
         private static void DrawGroundMark(PoolsState.Pool p, Sprite s, float px, float py, float w)
         {
-            string key = "ground:" + p.Source + ":" + p.PictureName;
-            bool drawn = DrawMark(key, s, ColCoverMark, px, py, w);
-            foreach (Pos c in p.Cells) { DevCoverMarks.Remove(c); if (drawn) DevCoverMarks[c] = key; }
+            string picture = p.PictureName;
+            float foot = py;
+
+            if (HalfOfShelf(p.Pos, picture, "_low", -1, "_up")) return;
+            if (HalfOfShelf(p.Pos, picture, "_up", 1, "_low"))
+            {
+                picture = picture.Substring(0, picture.Length - "_up".Length) + "_whole";
+                s = ModPicture(p.Source, picture);
+                foot += _cell;
+            }
+            string key = "ground:" + p.Source + ":" + picture;
+            var cells = new List<Pos>(p.Cells);
+            if (foot != py) cells.Add(new Pos(p.Pos.X, p.Pos.Y + 1));
+            bool finds = cells.Exists(Finds), drawn = DrawMark(key, s, finds ? ColCrateMark : ColCoverMark, px, foot, w);
+            foreach (Pos c in cells) { DevCoverMarks.Remove(c); DevCrateMarks.Remove(c); if (drawn) (finds ? DevCrateMarks : DevCoverMarks)[c] = key; }
         }
+
+
+        private static bool HalfOfShelf(Pos at, string picture, string mine, int dy, string other)
+        {
+            if (picture == null || !picture.StartsWith("nr_shelf_down_") || !picture.EndsWith(mine)) return false;
+            PoolsState.Pool? next = PoolsState.Thing(_b, new Pos(at.X, at.Y + dy));
+            return next != null && next.Value.PictureName == picture.Substring(0, picture.Length - mine.Length) + other;
+        }
+
+        private static bool Finds(Pos at) { return _b.Containers.Exists(k => k.Cover && !k.Emptied && k.Pos == at); }
 
 
         private static bool DrawMark(string key, Sprite s, Color color, float px, float py, float w)

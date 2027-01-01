@@ -65,7 +65,7 @@ namespace NightRun.Rules
                 if (u.IsAlly) continue;
                 bool door = false;
                 foreach (Door d in b.Doors) if (d.Pos == u.Pos) door = true;
-                if (!b.Grid.Walkable(u.Pos) || u.Pos == b.Entry || (b.HasExit && u.Pos == b.Exit) || door) { why = u.Pos + " 不是空地"; return false; }
+                if (!b.Grid.Walkable(u.Pos) || b.Doorway(u.Pos) || door) { why = u.Pos + " 不是空地"; return false; }
                 if (!seen.Add(u.Pos)) { why = u.Pos + " 两个人"; return false; }
                 if (Math.Abs(u.Pos.X - b.Entry.X) <= 1 && Math.Abs(u.Pos.Y - b.Entry.Y) <= 1) { why = u.Pos + " 挨着入口"; return false; }
             }

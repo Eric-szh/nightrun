@@ -161,6 +161,53 @@ namespace YourMod
         }
         // [/message_boss_prize]
 
+        // [query_preview_gun_stats]
+        private static int DamageWith(GameItem gun, string muzzleId)
+        {
+            var preview = ModHelper.Lookup<Func<object, Row, Row>>("nightrun", "preview_gun_stats");
+            Row s = preview != null ? preview(gun, new Row { { "barrel", muzzleId } }) : null;
+            if (s == null || s.ContainsKey("refused")) return -1;
+            return (int)s["damage"];
+        }
+        // [/query_preview_gun_stats]
+
+        // [query_can_fit_attachment]
+        private static bool Fits(GameItem gun, string partId)
+        {
+            var canFit = ModHelper.Lookup<Func<object, Row, string, object, Row>>("nightrun", "can_fit_attachment");
+            Row r = canFit != null ? canFit(gun, null, null, partId) : null;
+            return r != null && (bool)r["fits"];
+        }
+        // [/query_can_fit_attachment]
+
+        // [query_attachment_definition]
+        private static string SlotTypeOf(string partId)
+        {
+            var define = ModHelper.Lookup<Func<string, Row>>("nightrun", "attachment_definition");
+            Row d = define != null ? define(partId) : null;
+            return d != null ? (string)d["type"] : null;
+        }
+        // [/query_attachment_definition]
+
+        // [query_rules_revision]
+        private static bool Outdated(string savedGunRevision)
+        {
+            var revision = ModHelper.Lookup<Func<string, string>>("nightrun", "rules_revision");
+            return revision != null && revision("gun") != savedGunRevision;
+        }
+        // [/query_rules_revision]
+
+        // [message_rules_changed]
+        private static void ListenRules()
+        {
+            ModHelper.OnMessage("yourmod", "nightrun:rules_changed", (sender, payload) =>
+            {
+                var kinds = (string[])((Row)payload)["kinds"];
+                Debug.Log("[yourmod] recalculate " + string.Join(",", kinds));
+            });
+        }
+        // [/message_rules_changed]
+
         // ---------------------------------------------------------------- 倒下不丢 | Kept when going down
 
         // [keep_pouch]
@@ -255,5 +302,33 @@ namespace YourMod
             });
         }
         // [/message_gear_changed]
+
+        // [query_preview_melee_stats]
+        private static int DamageWithIngot(GameItem blade)
+        {
+            var preview = ModHelper.Lookup<Func<object, string[], Row>>("nightrun", "preview_melee_stats");
+            Row s = preview != null ? preview(blade, new[] { "metal_ingot" }) : null;
+            if (s == null || s.ContainsKey("refused")) return -1;
+            return (int)s["damage"];
+        }
+        // [/query_preview_melee_stats]
+
+        // [query_preview_gear]
+        private static string WeightWithout(string role)
+        {
+            var preview = ModHelper.Lookup<Func<Row, Row>>("nightrun", "preview_gear");
+            Row r = preview != null ? preview(new Row { { role, null } }) : null;
+            return r != null && r.ContainsKey("weight") ? (string)r["weight"] : null;
+        }
+        // [/query_preview_gear]
+
+        // [query_item_access]
+        private static bool MayTake(GameItem item)
+        {
+            var access = ModHelper.Lookup<Func<GameItem, string, string, Row>>("nightrun", "item_access");
+            Row r = access != null ? access(item, "take", null) : null;
+            return r == null || (bool)r["ok"];          // 长夜不在就照你自己的 | Without The Long Night, use your own rule
+        }
+        // [/query_item_access]
     }
 }

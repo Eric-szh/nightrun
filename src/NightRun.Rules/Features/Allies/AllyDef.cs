@@ -15,6 +15,19 @@ namespace NightRun.Rules
     public enum AllyLeave { Gone, Follow, Stay }
 
 
+    public sealed class ItemArg
+    {
+        public readonly string Id;
+        private ItemArg(string id) { Id = id; }
+        internal static ItemArg Of(object v)
+        {
+            object id;
+            var r = v as System.Collections.Generic.Dictionary<string, object>;
+            return r != null && r.Count == 1 && r.TryGetValue("item", out id) && id is string ? new ItemArg((string)id) : null;
+        }
+    }
+
+
     public sealed class AllyText
     {
         public readonly string Key;

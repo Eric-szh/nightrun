@@ -204,6 +204,7 @@ namespace NightRun.Rules
             Step("kick.rest", "kick", c => { foreach (Unit p in c.B.Allies) p.KickClock += Math.Max(0, p.AP); }),
             Step("meds", "meds", c => { c.B.IntakeTurnEnded(); c.Stop = c.B.IsOver; }),
             Step("alert", "stealth", c => { c.B.AlertEndOfTurn(); c.Stop = c.B.IsOver; }),
+            End<LinkedState>("linked.end"),
             Step("guard.end", "together", c => Packs.Look(c.B)),
             Core("core.claimed", c => c.B._claimed.Clear()),
             Step("ledger.flip", "ledger", c => c.B.LedgerFlip()),
@@ -337,6 +338,7 @@ namespace NightRun.Rules
             Core("core.body", c => c.B.SetBodyState(c.U)),
             Core("core.count", c => { c.B.Stats.Kills++; c.B.Tape?.Release(c.U, HeldPart.Down); c.B.Emit(EventType.UnitDown, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); }),
             Step("hand.blade", "hand", c => { foreach (Unit p in c.B.Units) if (p.IsAlly && HandUse.BladeCameBack(p, c.U)) c.B.Emit(EventType.HandBladeBack, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); }),
+            Step("hide.body", "stealth", c => c.B.HideBody(c.U)),
             Step("together", "together", c => Packs.Fell(c.B, c.U)),
             Core("core.clear", c => c.B.AnnounceClear()));
 

@@ -83,7 +83,7 @@ namespace NightRun
             private readonly Scene3D _scene;
             private readonly RawImage _image;
             private readonly Dictionary<Sprite, SolidDef> _solids = new Dictionary<Sprite, SolidDef>();
-            private readonly Dictionary<Sprite, float> _blank = new Dictionary<Sprite, float>();
+            private static readonly Dictionary<Sprite, float> _blank = new Dictionary<Sprite, float>();
             private readonly List<Spot> _spots = new List<Spot>();
             private Spot[] _cells;
             private readonly List<Bit> _floor = new List<Bit>(), _person = new List<Bit>();

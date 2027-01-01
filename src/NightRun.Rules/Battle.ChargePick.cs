@@ -27,17 +27,18 @@ namespace NightRun.Rules
             var r = new WalkInPreview { Spotted = new List<int>() };
             string why;
             if (!CanApply(a, out why)) return r;
-            Unit target = Find(a.TargetId);
-            bool charge = a.Type == ActionType.Charge;
-            int dmgPct = charge ? ChargeDamagePct(Player.Pos, target.Pos) : 100;
+            bool charge = a.Type == ActionType.Charge, ram = charge && a.TargetId < 0;
+            Pos aim = ram ? a.Cell2 : Find(a.TargetId).Pos;
+            int dmgPct = charge ? ChargeDamagePct(Player.Pos, aim) : 100;
             r.Runup = dmgPct != 100;
             Unit by, st;
             Battle sim = WalkedIn(a, out by, out st);
             if (sim == null) return r;
             bool walks = ActionTraits.WalksIn(a, Player);
             if (walks) r.Alert = sim.RehearsedAlert(sim.Player);
-            if (!ActionDesk.Strikes(sim, by, a, st)) return r;
-            if (!charge)
+            if (ram ? !sim.RamLands(by, a) : !ActionDesk.Strikes(sim, by, a, st)) return r;
+            if (ram) { }
+            else if (!charge)
             {
                 int gun, blade;
                 CqbHands(out gun, out blade);

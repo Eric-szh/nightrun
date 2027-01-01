@@ -322,11 +322,11 @@ namespace NightRun
 
             ProbeLog.Try("飞行图 " + id, () =>
             {
-                GameItem g = DirectoryMaster.Item(id, false);
-                if (g == null) return;
-                try { s = Looks.ItemIcon(g); }
-                finally { try { g.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + id + " 出错：" + e.Message); } }
-                ProbeLog.Line("[动效] 飞行图 " + id + "：" + (s != null ? s.name : "拿不到"));
+                GameBridge.ReadTemp(DirectoryMaster.Item(id, false), id, g =>
+                {
+                    s = Looks.ItemIcon(g);
+                    ProbeLog.Line("[动效] 飞行图 " + id + "：" + (s != null ? s.name : "拿不到"));
+                });
             });
             if (s != null && s.texture != null) s.texture.filterMode = FilterMode.Point;
             _flyIcons[id] = s;
@@ -611,6 +611,7 @@ namespace NightRun
         {
             _freezeLeft = 0f;
             _toppling.Clear();
+            _tipping.Clear();
             foreach (int id in _uObj.Keys) { FigureActor a = ActorOf(id); if (a != null) a.Rest(); }
             foreach (RectTransform r in _uObj.Values) if (r != null) UnFeel(r);
             foreach (RectTransform r in _uOver.Values) if (r != null) UnFeel(r);

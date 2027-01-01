@@ -194,14 +194,24 @@ namespace NightRun
             }
             if (name == null)
                 ProbeLog.Try("踩点：取物品名 " + id, () =>
-                {
-                    GameItem g = GameBridge.SpawnById(id);
-                    if (g == null) return;
-                    try { string d = g.GetDisplayName(); name = !string.IsNullOrEmpty(d) ? d : !string.IsNullOrEmpty(g.name) ? g.name : null; }
-                    finally { try { g.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + id + " 出错：" + e.Message); } }
-                });
+                    GameBridge.ReadTemp(GameBridge.SpawnById(id), id, g =>
+                    {
+                        string d = g.GetDisplayName();
+                        name = !string.IsNullOrEmpty(d) ? d : !string.IsNullOrEmpty(g.name) ? g.name : null;
+                    }));
             _itemNames[id] = name ?? id;
             return _itemNames[id];
+        }
+
+        private static readonly Dictionary<string, int> _itemPrices = new Dictionary<string, int>();
+
+
+        internal static int ItemPriceById(string id)
+        {
+            int price;
+            if (_itemPrices.TryGetValue(id, out price)) return price;
+            ProbeLog.Try("取物品价 " + id, () => GameBridge.ReadTemp(GameBridge.SpawnById(id), id, g => price = (int)g.GetBaseValue()));
+            return _itemPrices[id] = price;
         }
 
 

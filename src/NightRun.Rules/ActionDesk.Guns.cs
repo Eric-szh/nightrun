@@ -195,6 +195,7 @@ namespace NightRun.Rules
             actor.WatchTarget = q.Plan.Target != null ? q.Plan.Target.Id : 0;
             WatchStance.Note(actor, b.Round);
             b.Emit(EventType.Watching, actor.Id, 0, hand, actor.Pos, actor.Pos);
+            b.Glint(actor, hand);
             h.ReactToStance(actor);
         }
     }

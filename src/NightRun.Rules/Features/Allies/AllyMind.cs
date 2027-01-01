@@ -74,6 +74,7 @@ namespace NightRun.Rules
                 {
                     if (dist[i] <= 0) continue;
                     var s = new AllyStep { To = b.Grid.At(i) };
+                    if (b.Doorway(s.To.Value)) continue;
                     int steps = dist[i];
                     if (shun != null && b.PathFrom(u, s.To.Value, cells, out steps).Exists(shun.Contains)) continue;
                     if (!asked || u.FreeSteps > 0) { q = b.Quote(s.For(u)); asked = true; }
@@ -93,6 +94,14 @@ namespace NightRun.Rules
             }
             finally { b.Guns.Back(busy); }
             return c;
+        }
+
+
+        internal static AllyStep StepOff(Battle b, AllyDef d, Unit u, Choices can)
+        {
+            Row near = can.Moves[0];
+            foreach (Row r in can.Moves) if ((int)r["steps"] < (int)near["steps"]) near = r;
+            return ReadStep(b, d, u, near);
         }
 
 

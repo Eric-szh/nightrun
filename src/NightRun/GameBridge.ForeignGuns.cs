@@ -159,11 +159,10 @@ namespace NightRun
             string name;
             if (_sampleNames.TryGetValue(id, out name)) return name;
             GameItem g = null;
-            KnifeSlots.Sampling = true;
-            try { g = DirectoryMaster.Create<GameItem>(id); if (g != null && !string.IsNullOrEmpty(g.name)) name = g.name; }
+            try { g = ItemDraft.Create(id); if (g != null && !string.IsNullOrEmpty(g.name)) name = g.name; }
             catch (Exception e) { ProbeLog.Line("[枪池] 读 " + id + " 的名字出错：" + e.GetType().Name + ": " + e.Message); }
-            finally { KnifeSlots.Sampling = false; }
-            if (g != null) try { g.Destroy(); } catch (Exception) { }
+            if (g != null) try { g.Destroy(); }
+                catch (Exception e) { ProbeLog.Line("[枪池] 销毁 " + id + " 的样品出错：" + e.GetType().Name + ": " + e.Message); }
             return _sampleNames[id] = name;
         }
 
@@ -417,10 +416,8 @@ namespace NightRun
             string id = s.Ids[s.Next++];
             s.Guard.BeginItem(id, s.Sig);
             GameItem g = null;
-            KnifeSlots.Sampling = true;
-            try { g = DirectoryMaster.Create<GameItem>(id); }
+            try { g = ItemDraft.Create(id); }
             catch (Exception e) { info.Failed++; if (info.Errors.Count < 20) info.Errors.Add(id + "：" + e.GetType().Name + ": " + e.Message); }
-            finally { KnifeSlots.Sampling = false; }
             if (g == null) return;
             info.Made++;
             bool keep = true;
@@ -461,10 +458,8 @@ namespace NightRun
             string id = s.GunIds[s.NextGun++];
             s.Guard.BeginItem(id, s.Sig);
             GameItem g = null;
-            KnifeSlots.Sampling = true;
-            try { g = DirectoryMaster.Create<GameItem>(id); }
+            try { g = ItemDraft.Create(id); }
             catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 重造：" + e.GetType().Name + ": " + e.Message); }
-            finally { KnifeSlots.Sampling = false; }
             if (g == null) return;
             try
             {

@@ -13,7 +13,7 @@ namespace NightRun.Rules
             Container c = a.TargetId >= 0 && a.TargetId < b.Containers.Count ? b.Containers[a.TargetId] : null;
 
             if (c == null || c.Emptied) return ActionQuote.No(c != null && c.Searched ? "empty" : "target");
-            if (!b.Grid.Adjacent(actor.Pos, c.Pos)) return ActionQuote.No("reach");
+            if (!b.CellsOf(c).Exists(x => b.Grid.Adjacent(actor.Pos, x))) return ActionQuote.No("reach");
             if (c.CardLocked && !(b.CaptainCardRoom && b.HasGateCard)) return ActionQuote.No("card");
             LockedBox locked = c.Locked ? b.LockedBoxOf(c.Id) : null;
             if (locked != null && locked.Layer == 0) return ActionQuote.No("locked");

@@ -12,6 +12,8 @@ namespace NightRun.Rules
 
         public long SentGoods, SentOwn;
 
+        public long Wear;
+
         public long Lost;
         public long Fee, Bounty;
 
@@ -21,7 +23,7 @@ namespace NightRun.Rules
 
     public struct TripGain
     {
-        public readonly long Haul, Lost, Used, Fee, Bounty, Cash;
+        public readonly long Haul, Lost, Wear, Used, Fee, Bounty, Cash;
 
         public TripGain(GainFacts f)
         {
@@ -30,10 +32,11 @@ namespace NightRun.Rules
             Haul = f.Goods + f.SentGoods + Math.Max(0, -gone);
             gone = Math.Max(0, gone);
             Lost = Math.Min(f.Lost, gone);
-            Used = gone - Lost;
+            Wear = Math.Min(f.Wear, gone - Lost);
+            Used = gone - Lost - Wear;
             Fee = f.Fee; Bounty = f.Bounty; Cash = f.Cash;
         }
 
-        public long Total { get { return Haul - Lost - Used - Fee + Bounty + Cash; } }
+        public long Total { get { return Haul - Lost - Wear - Used - Fee + Bounty + Cash; } }
     }
 }

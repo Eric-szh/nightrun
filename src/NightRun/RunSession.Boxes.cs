@@ -310,7 +310,7 @@ namespace NightRun
             if (c.Remains && RemainsTrip.Of(_route) != null) RemainsTrip.Of(_route).Opened = true;
             if (_boxes.BoxesOpened.Add(key))
             {
-                bool plain = !c.Remains && !c.Locked;
+                bool plain = !c.Remains && !c.Locked && !c.Cover;
                 if (plain) ProbeLog.Try("好运换货", () => SwapLucky(v.Node, containerId));
                 if (plain) Loots.NoteSearched();
 
@@ -335,7 +335,7 @@ namespace NightRun
             LootWindow.OnMade = Made;
             _lootBox = v.Id * 100 + containerId + 1;
             LootWindow.FromHere = it => _loot.FromHere(it, _lootBox) || _loot.WentBack(it);
-            LootWindow.Open(containerId, BattleView.BoxKindName(c) ?? Loc.T(c.Remains ? "nightrun.remains.title" : "nightrun.battle.box_title"), contents, c.Pos,
+            LootWindow.Open(containerId, BattleView.BoxKindName(c) ?? Loc.T(c.Remains ? "nightrun.remains.title" : c.Cover ? "nightrun.battle.cover_title" : "nightrun.battle.box_title"), contents, c.Pos,
                 (item, tier) => ProbeLog.Try("揭晓一件", () => OnBoxReveal(item, tier)),
                 item => ProbeLog.Try("拿走一件", () => OnBoxTaken(item)),
                 (box, rest) => ProbeLog.Try("关上箱子", () => OnBoxClosed(v, box, rest)),
@@ -654,8 +654,10 @@ namespace NightRun
             if (BattleView.IsOpen)
             {
                 bool remains = _battle != null && same && box >= 0 && box < _battle.Containers.Count && _battle.Containers[box].Remains;
-                BattleView.LogLine(rest.Count == 0 ? Loc.T(remains ? "nightrun.remains.log_empty" : "nightrun.log.box_empty")
-                    : remains ? Loc.TN("nightrun.remains.log_left", rest.Count, rest.Count) : Loc.TN("nightrun.log.box_left", rest.Count, rest.Count));
+                bool cover = _battle != null && same && box >= 0 && box < _battle.Containers.Count && _battle.Containers[box].Cover;
+                BattleView.LogLine(rest.Count == 0 ? Loc.T(remains ? "nightrun.remains.log_empty" : cover ? "nightrun.log.cover_empty" : "nightrun.log.box_empty")
+                    : remains ? Loc.TN("nightrun.remains.log_left", rest.Count, rest.Count)
+                    : cover ? Loc.TN("nightrun.log.cover_left", rest.Count, rest.Count) : Loc.TN("nightrun.log.box_left", rest.Count, rest.Count));
                 BattleView.DevRedraw();
             }
         }

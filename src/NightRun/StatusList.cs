@@ -342,6 +342,10 @@ namespace NightRun
 
             if (DazzledState.Now(u)) o.Add(Penalty, "dazzled", Loc.T("nightrun.skill.status_dazzled"), 1, Loc.T("nightrun.skill.status_dazzled_tip", -StatLines.One("dazzle.off", Stat.Hit, new StatAsk(b, Ways.Gun, u, null))), Loc.T("nightrun.skill.status_dazzled_fix"), "nr_icon_dazzle");
 
+            foreach (KeyValuePair<Unit, Unit> pair in LinkedState.Pairs(b))
+                if (pair.Key == u || pair.Value == u)
+                    o.Add(Penalty, "linked", Loc.T("nightrun.status.linked"), 1, Loc.T("nightrun.status.linked_tip", BattleView.Name((pair.Key == u ? pair.Value : pair.Key).Id), c.LinkPct), null, "nr_icon_linked");
+
             int afraid = FearState.LeftOn(u);
             if (afraid > 0) o.Add(Penalty, "fear", Loc.T("nightrun.status.fear"), 2, Loc.T("nightrun.status.fear_tip", b.FearPenalty(u)), Loc.TN("nightrun.status.turns_left", afraid, afraid), "nr_icon_fear");
 

@@ -40,8 +40,8 @@ namespace NightRun
             {
                 Slug = "board-den", Name = "目标板，三个地点、选中贼窝",
                 Look = "深紫灰标题栏（外圈青框）'夜行'、没有 X；左边'地点'一块是空间站剖面图（上层区、中层区、下层区），上层区储藏室的站在上层区、另四个站在下层区，"
-                     + "贼窝（最右边的站）站心青色、站牌青框青字；浮窗靠右：贼窝图一块、人员 / 威胁 / 战利品 / 戒备 / 今晚 / 挑战六行隔行深浅；最下面一排青底'出发'、'挑战'；"
-                     + "右边'保险'（本次 … 未投保、黄字、上次的装备）、'枪械保养'（带着枪时），没有'饱食和水分'；右下'今晚不外出'；窗口底边没压住下面的装备、地面窗口",
+                     + "贼窝（最右边的站）站心青色、站牌青框青字；浮窗靠右：贼窝图一块、人员 / 威胁 / 饱食和水分 / 战利品 / 戒备 / 今晚 / 挑战七行隔行深浅；最下面一排青底'出发'、'挑战'；"
+                     + "右边'保险'（本次 … 未投保、黄字、上次的装备）、'枪械保养'（带着枪时），没有'饱食和水分'那一块；右下'今晚不外出'；窗口底边没压住下面的装备、地面窗口",
                 Stage = () =>
                 {
                     _room = "win";
@@ -177,8 +177,7 @@ namespace NightRun
             {
                 if (s.StartsWith("卡片 ")) cards++;
                 if (s.StartsWith("卡片 " + Sites.ById(Sites.DenId).Name + "（选中）")) den = true;
-
-                if (s.Contains("饱食和水分") && !s.StartsWith("回应 ") && !s.StartsWith("情报 威胁")) needs = true;
+                if (s.Contains("饱食和水分") && !s.StartsWith("回应 ") && !s.StartsWith("情报 饱食和水分")) needs = true;
                 if (s == "块 " + Loc.T("nightrun.run.insurance")) ins = true;
                 if (s.Contains("双击")) hint = true;
             }
@@ -195,7 +194,7 @@ namespace NightRun
         private static string BoardNeedsBlockLeft()
         {
             foreach (string s in TargetBoard.DevTexts)
-                if (!s.StartsWith("回应 ") && !s.StartsWith("情报 威胁") && (s.Contains("饱食和水分") || s.Contains("双击食物"))) return "目标板上还有'" + s + "'";
+                if (!s.StartsWith("回应 ") && !s.StartsWith("情报 饱食和水分") && (s.Contains("饱食和水分") || s.Contains("双击食物"))) return "目标板上还有'" + s + "'";
             return "";
         }
 

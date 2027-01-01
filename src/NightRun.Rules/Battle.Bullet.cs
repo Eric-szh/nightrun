@@ -658,6 +658,30 @@ namespace NightRun.Rules
 
 
 
+        internal Func<double, Func<double, bool>> FrontStops(ShotLine L)
+        {
+            var ring = new RingDrop(this, L, false);
+            List<Unit> cands = LineCandidates(L, ring.Span);
+            if (cands.Count == 0) return null;
+            return side =>
+            {
+                Flight f = MakeFlight(L, cands, ring.Toward(side, 0), ShotOutcome.Hit, false);
+                bool front = false;
+                Action<double, BulletEnd> leaf = (w, e) => { if (e.BlockedBy != null) front = true; };
+                return up =>
+                {
+                    f.Aimed.High = up;
+                    front = false;
+                    WalkLine(f, 0, 1.0, null, leaf);
+                    return front;
+                };
+            };
+        }
+
+
+
+
+
 
 
         public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Action<double, BulletEnd, PierceStep> pierce = null, double[] parts = null)

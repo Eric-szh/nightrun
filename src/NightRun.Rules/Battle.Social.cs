@@ -270,6 +270,19 @@ namespace NightRun.Rules
         }
 
 
+        internal void Glint(Unit a, int hand)
+        {
+            WeaponSpec w = WeaponInHand(a, hand);
+            if (w == null || !w.PartFx.Glint || !AllySight.GivesAway(this, a)) return;
+            foreach (Unit u in Units.ToArray())
+            {
+                if (u.IsAlly || u.Down || u.Mood != Mood.Unaware || !Sees(u, a.Pos, false, Eyes(u) + Conspicuous(a) + Cfg.LongScopeGlint)) continue;
+                Alert(u, a);
+                Warn(u);
+            }
+        }
+
+
         internal void Notice()
         {
             for (int i = 0; i < Units.Count; i++)
@@ -360,11 +373,12 @@ namespace NightRun.Rules
         {
             Func<Pos, bool> wall = p => ClosedDoorAt(p) || AlarmBlocks(p);
             int[] fromEntry = Grid.Flood(Entry, wall, 9999, null);
-            Func<Pos, bool> ok = c => Grid.Walkable(c) && fromEntry[Grid.Index(c)] >= 0 && c != Entry && !(HasExit && c == Exit) && !ClosedDoorAt(c) && !AlarmBlocks(c);
+            Func<Pos, bool> ok = c => Grid.Walkable(c) && fromEntry[Grid.Index(c)] >= 0 && !Doorway(c) && !ClosedDoorAt(c) && !AlarmBlocks(c);
             Pos best = new Pos(-1, -1);
             int bestD = -1;
             foreach (Container box in Containers)
             {
+                if (box.Cover) continue;
                 Pos stand = new Pos(-1, -1);
                 int standD = int.MaxValue;
                 for (int dy = -1; dy <= 1; dy++)
@@ -593,6 +607,26 @@ namespace NightRun.Rules
         }
 
 
+        private bool Ring(Pos source, ref int radius, int kind, bool calm)
+        {
+            if (!calm) return false;
+            radius = HoodRadius(source, radius);
+            if (radius <= 0) return false;
+            Emit(EventType.Noise, RoomUnit, kind, radius, source, source);
+            return true;
+        }
+
+
+        internal void QuietGunshot(int noise, Pos source, bool calmBefore)
+        {
+            int radius = Cfg.NoiseRadius(noise);
+            if (noise > 0) Ring(source, ref radius, NoiseKind.Gunshot, calmBefore);
+        }
+
+
+        internal void QuietHit(Unit t) { if (!IsOver) RaiseAlert(RollAlertOf(AlertSource.Sniper), true, AlertSource.Sniper, t.Id); }
+
+
 
 
 
@@ -601,10 +635,7 @@ namespace NightRun.Rules
 
 
 
-            if (!calm) return;
-            radius = HoodRadius(source, radius);
-            if (radius <= 0) return;
-            Emit(EventType.Noise, RoomUnit, kind, radius, source, source);
+            if (!Ring(source, ref radius, kind, calm)) return;
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
@@ -723,14 +754,17 @@ namespace NightRun.Rules
 
 
 
-        internal void OnPlayerAttacked(Unit victim, Unit by)
+
+        internal void OnPlayerAttacked(Unit victim, Unit by, List<Unit> hushed = null)
         {
+            bool quiet = hushed != null && hushed.Contains(victim);
             int unseenWitness = 0;
             Dictionary<int, Dir> onlookers = null;
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
                 if (u.IsAlly || u.Down || u.Pest) continue;
+                if (hushed != null && hushed.Contains(u)) { if (u == victim) MarkAttack(u); continue; }
                 if (u == victim) { MarkAttack(u); if (u.Mood != Mood.Hostile) u.CalmAct = _actSeq; BecomeHostile(u, by); continue; }
                 if (Dazed(u) || Packs.Neutral(u)) continue;
 
@@ -758,12 +792,15 @@ namespace NightRun.Rules
                 if (u.Mood != Mood.Hostile) { Emit(EventType.Witnessed, u.Id, victim.Id, turned ? 2 : seesYou ? 1 : 0, u.Pos, victim.Pos); u.CalmAct = _actSeq; }
                 BecomeHostile(u, by);
             }
-            Packs.Spread(this, victim, by);
-            Packs.Stir(this);
+            if (!quiet)
+            {
+                Packs.Spread(this, victim, by);
+                Packs.Stir(this);
+            }
             if (onlookers != null && !IsOver)
             {
                 LookAtFallen(victim, onlookers);
-                RaiseAlert(RollAlertOf(AlertSource.Mate), true, AlertSource.Mate, unseenWitness);
+                if (!quiet) RaiseAlert(RollAlertOf(AlertSource.Mate), true, AlertSource.Mate, unseenWitness);
             }
         }
 
@@ -1069,7 +1106,7 @@ namespace NightRun.Rules
                 Pos c = Grid.At(i);
                 if (fromEntry[i] < 0 || fromYou[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || BodyAt(c) != null) continue;
 
-                if (c == Entry || HasExit && c == Exit) continue;
+                if (Doorway(c)) continue;
                 cands.Add(i);
             }
             cands.Sort((a, b) => fromEntry[a] != fromEntry[b] ? fromEntry[a].CompareTo(fromEntry[b]) : a.CompareTo(b));

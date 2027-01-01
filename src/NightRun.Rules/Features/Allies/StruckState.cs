@@ -37,6 +37,16 @@ namespace NightRun.Rules
         }
 
 
+        internal static WeaponSpec GunOf(Battle b, Unit t)
+        {
+            StruckState s = t.LastHitByPlayer ? t.State<StruckState>() : null;
+            if (s == null || s.Gun.No == 0) return null;
+            foreach (Unit a in b.Units)
+                if (a.IsAlly) foreach (HeldItem h in a.Hands) if (h != null && h.Weapon != null && h.Weapon.No == s.Gun.No) return h.Weapon;
+            return null;
+        }
+
+
         internal static Unit Of(Battle b, Unit t)
         {
             if (!t.LastHitByPlayer) return null;

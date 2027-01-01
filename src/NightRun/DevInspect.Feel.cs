@@ -439,16 +439,11 @@ namespace NightRun
 
             if (!MentorEnglish)
             {
-            MCheck("mentor-threat", "目标板贼窝'威胁'一格的字（没去过 / 去过贼窝）、'戒备'一格还剩几天", () =>
+            MCheck("mentor-threat", "目标板'戒备'一格还剩几天", () =>
             {
                 RulesConfig cfg = RunSession.Config;
-                LocationCard den = TargetBoard.ById(Sites.DenId), rat = TargetBoard.ById(Sites.RatId), scav = TargetBoard.ById(Sites.ScavId);
                 var bad = new List<string>();
                 Action<string, string, string> eq = (what, got, want) => { if (got != want) bad.Add(what + "「" + got + "」（预期「" + want + "」）"); };
-                eq("贼窝没去过", TargetBoard.Threat(den, false, cfg), "少量手枪；路途较远，需饱食和水分");
-                eq("贼窝去过", TargetBoard.Threat(den, true, cfg), "少量手枪");
-                eq("鼠患没去过贼窝", TargetBoard.Threat(rat, false, cfg), "咬伤会导致流血");
-                eq("营地没去过贼窝", TargetBoard.Threat(scav, false, cfg), "伤人、杀人或盗窃会降低声望");
                 int k = cfg.AlertDecayDays;
                 eq("戒备当天记的", TargetBoard.DevAlertDecayNote(5, 5, k), "，" + k + " 天后降 1 档");
                 eq("戒备过了 " + (k - 1) + " 天", TargetBoard.DevAlertDecayNote(5, 5 + k - 1, k), "，1 天后降 1 档");
@@ -461,35 +456,8 @@ namespace NightRun
                     int before = Economy.CurrentAlert(3, 0, passed + left - 1, cfg), after = Economy.CurrentAlert(3, 0, passed + left, cfg);
                     if (after != before - 1) bad.Add("过了 " + passed + " 天写还剩 " + left + " 天，规则里那天 " + before + " → " + after);
                 }
-                return bad.Count == 0 ? "对：贼窝没去过写'少量手枪；路途较远，需饱食和水分'，去过只写'少量手枪'，别的地点不加；戒备还剩几天和规则层一致" : "不对：" + string.Join("；", bad.ToArray());
+                return bad.Count == 0 ? "对：戒备还剩几天和规则层一致" : "不对：" + string.Join("；", bad.ToArray());
             });
-            _steps.Add(new Step
-            {
-                Slug = "mentor-board", Name = "目标板选着贼窝，没去过贼窝",
-                Look = "'情报'里'威胁'一行写'少量手枪；路途较远，需饱食和水分'，一行放得下、不压到左边'威胁'两个字；右边没有'饱食和水分'那一块",
-                Stage = () =>
-                {
-                    RunSession.DevDenSeen = false;
-                    if (!RunSession.DevBoardSelect(Sites.DenId)) return Fail("目标板选不了贼窝（目标板没开着？）");
-                    return true;
-                },
-                Check = () =>
-                {
-                    bool has = TargetBoard.DevTexts.Contains("情报 威胁｜少量手枪；路途较远，需饱食和水分");
-                    return (has ? "对" : "不对") + "：" + string.Join(" / ", TargetBoard.DevTexts.FindAll(s => s.StartsWith("情报 ")).ToArray());
-                }
-            });
-            MCheck("mentor-board-seen", "目标板选着贼窝，去过贼窝", () =>
-            {
-                RunSession.DevDenSeen = true;
-                if (!RunSession.DevBoardSelect(Sites.DenId)) return "不对：目标板选不了贼窝";
-                bool has = TargetBoard.DevTexts.Contains("情报 威胁｜少量手枪");
-                string got = string.Join(" / ", TargetBoard.DevTexts.FindAll(s => s.StartsWith("情报 威胁")).ToArray());
-                RunSession.DevDenSeen = null;
-                RunSession.DevBoardSelect(Sites.DenId);
-                return (has ? "对" : "不对") + "：" + got;
-            });
-
             }
 
 

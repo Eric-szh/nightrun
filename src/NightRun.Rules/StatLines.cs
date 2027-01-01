@@ -357,6 +357,7 @@ namespace NightRun.Rules
 
 
             new StatLine("stock", Stat.Kick, Seg.Mul, Ways.None, Side.You, "stock", (in StatAsk q) => q.Pull > 1 && q.Util.SteadyBurst ? StatVal.Pct(q.Cfg.StockBurstPct) : StatVal.Same),
+            new StatLine("laser.kick", Stat.Kick, Seg.Mul, Ways.None, Side.All, "laser", (in StatAsk q) => q.Pull > 1 && q.W != null && q.W.PartFx.KickMore ? StatVal.Pct(100 + q.Cfg.LaserSightKickPct) : StatVal.Same),
 
 
             new StatLine("steroid", Stat.MaxHp, Seg.Add, Ways.None, Side.You, "steroid", (in StatAsk q) => { Intake i = q.Intake; return i != null && i.SteroidRooms > 0 ? q.Cfg.SteroidMaxHp : 0; }),

@@ -49,6 +49,7 @@ namespace NightRunBuiltIn
             add("hand", 8192, null, "hand");
 
             add(OwnTurret.Item, 65536, null, null);
+            reg(source, "magnifier", new Row { { "code", 131072 }, { "cover_search", 30 } });
         }
     }
 }

@@ -66,17 +66,57 @@ namespace NightRun.Rules
         {
             UnitCalls calls = ((CallRow)x).Calls;
             object no = Refuse != null ? Refuse(x) : null;
-            DialogDef d = Page(no ?? Say((bool)x["first"] ? Hello : Again ?? Hello, x), no != null ? null : Options["choices"], x);
+            object choices = no != null ? null : Buttons(x);
+            DialogDef d = Page(no ?? Say((bool)x["first"] ? Hello : Again ?? Hello, x), choices, x);
             if (d == null) return;
             if (no == null)
             {
+                List<DialogChoice> first = FirstOf(choices, d);
                 d.Choices.InsertRange(0, JobButtons(calls.TripSheet));
                 DialogChoice trade = Counter(Trade, true, x), swap = Counter(Swap, false, x);
                 if (swap != null) d.Choices.Insert(0, swap);
                 if (trade != null) d.Choices.Insert(0, trade);
+                foreach (DialogChoice c in first) d.Choices.Remove(c);
+                d.Choices.InsertRange(0, first);
                 calls.Number(MetKey, 1);
             }
             calls.Open(d);
+        }
+
+
+        private object Buttons(Row x)
+        {
+            object from = Options["choices"];
+            var ask = from as Func<Row, object>;
+            if (ask == null) return from;
+            object got = null;
+
+            if (!Try("options", () => got = Listed(ask(x))) || got == null) return null;
+            return DialogDef.Read(Source, new Row { { "who", NameKey }, { "lines", "x" }, { "choices", got } }, why => Tell("options：" + why + "，不出这些按钮"), true) != null ? got : null;
+        }
+
+
+        private static object Listed(object got)
+        {
+            var seq = got as System.Collections.IEnumerable;
+            if (seq == null || got is string || got is Row) return got;
+            var l = new List<object>();
+            foreach (object o in seq) l.Add(o);
+            return l;
+        }
+
+
+        private static List<DialogChoice> FirstOf(object choices, DialogDef d)
+        {
+            var l = new List<DialogChoice>();
+            object[] rows = choices == null ? null : AllyFields.Many(choices);
+            for (int i = 0; rows != null && i < rows.Length; i++)
+            {
+                object v;
+                var r = rows[i] as Row;
+                if (r != null && r.TryGetValue("first", out v) && v is bool && (bool)v) l.Add(d.Choices[i]);
+            }
+            return l;
         }
 
 

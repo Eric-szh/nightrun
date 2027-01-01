@@ -112,6 +112,8 @@ namespace NightRun.Rules
 
         internal SceneLight Light;
 
+        internal CampOrder Order;
+
         internal SitePerson Person;
 
         internal SiteJob Job;

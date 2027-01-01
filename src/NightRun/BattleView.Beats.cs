@@ -72,6 +72,7 @@ namespace NightRun
             { EventType.CqbStep, CqbStepBeat },
             { EventType.Pried, PriedBeat }, { EventType.Knocked, KnockedBeat },
             { EventType.Crashed, AchedBeat }, { EventType.Ached, AchedBeat },
+            { EventType.ShelfTipped, TipBeat },
             { EventType.HandShot, HandShotBeat }, { EventType.HandThorn, HandThornBeat },
 
             { EventType.AllyBeam, AllyBeamBeat },
@@ -82,6 +83,7 @@ namespace NightRun
             { EventType.Shifted, ShiftedBeat },
             { EventType.PopperFired, (e, i) => PopperBeat(e) },
             { EventType.CaneHooked, (e, i) => CaneBeat(e) },
+            { EventType.Linked, (e, i) => 0.15f },
             { EventType.Shattered, (e, i) => ShatterBeat(e) },
             { EventType.FeatureFx, FeatureBeat },
 

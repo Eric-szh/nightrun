@@ -85,6 +85,10 @@ namespace NightRun.Rules
             internal ShotVolley Vol;
 
 
+            internal List<Unit> Hushed;
+            internal bool Hushes(Unit u) { return Hushed != null && Hushed.Contains(u); }
+
+
             internal bool AimedLanded;
             internal void NoteLanded(Unit u) { if (u == Main) AimedLanded = true; Struck.Add(u); }
 

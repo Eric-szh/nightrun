@@ -111,14 +111,16 @@ namespace NightRun
         internal static string Pct1(int permille) { return (permille / 10f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
 
 
-        internal static string PartLine(GunPartDef pd, RulesConfig cfg)
+        internal static string PartLine(GunPartDef pd, string id, RulesConfig cfg)
         {
-            return Loc.T(pd.TipKey, Battle.OtherAp(cfg), cfg.BucklerStepsPerKill, cfg.CalibratedStepCells, cfg.CompactStepCells, cfg.SnipeStaminaExtra);
+            if (pd.Args != null) return Loc.T(pd.TipKey, pd.Args(cfg));
+            return Loc.T(pd.Id != id && pd.NamedTipKey != null ? pd.NamedTipKey : pd.TipKey, Battle.OtherAp(cfg), cfg.BucklerStepsPerKill, cfg.CalibratedStepCells, cfg.CompactStepCells, cfg.SnipeStaminaExtra);
         }
 
 
-        internal static string PartRangeLine(GunPartDef pd)
+        internal static string PartRangeLine(GunPartDef pd, string id)
         {
+            if (pd.Id != id) return null;
             SignaturePartDef sig = SignatureGuns.Part(pd.Id);
             return sig != null && sig.Range10 > 0 ? Loc.T("nightrun.part.range10", sig.Range10) : null;
         }
@@ -404,11 +406,11 @@ namespace NightRun
             foreach (GunPartDef pd in GunParts.All)
             {
                 if ((gun.Parts & pd.Part) == 0) continue;
-                string line = PartLine(pd, cfg);
-                foreach (GameItem child in item.FindAllChildItems())
-                    if (child != null && child.identifier == pd.Id) { line = Loc.T("nightrun.part.named", child.name, line); break; }
-                info.Add(SecEffect, line);
-                string range = PartRangeLine(pd);
+
+                List<GameItem> givers = item.FindAllChildItems().FindAll(x => x != null && (GameBridge.PartFxOf(x) & pd.Part) != 0);
+                GameItem from = givers.Find(x => x.identifier == pd.Id) ?? givers[0];
+                info.Add(SecEffect, Loc.T("nightrun.part.named", from.name, PartLine(pd, from.identifier, cfg)));
+                string range = PartRangeLine(pd, from.identifier);
                 if (range != null) info.Add(SecEffect, range);
             }
 
@@ -1304,6 +1306,25 @@ namespace NightRun
         internal static int DevHitCount { get { return _hitHovers.Count; } }
 
 
+
+
+
+        private static void FillBar(RectTransform root, float ix, float iy, float iw, float ih, Row r, float from, float to, float white)
+        {
+            var cuts = new List<int>(r.Ticks ?? new int[0]);
+            cuts.Sort();
+            for (int k = cuts.Count - 1; k > 0; k--) if (cuts[k] == cuts[k - 1]) cuts.RemoveAt(k);
+            for (int k = 0; k <= cuts.Count; k++)
+            {
+                float a = Mathf.Max(from, k == 0 ? 0f : Px(iw, cuts[k - 1])), b = Mathf.Min(to, k < cuts.Count ? Px(iw, cuts[k]) : iw);
+                if (b <= a + 0.5f) continue;
+                float t = cuts.Count == 0 ? 0f : (float)k / cuts.Count;
+                Color c = r.Grey ? Ui.Dim : cuts.Count == 0 ? Ui.Cyan : t < 0.5f ? Color.Lerp(Ui.Bad, Ui.Warn, t * 2f) : Color.Lerp(Ui.Warn, MachineryStyle.PROGRESS_FILL, t * 2f - 1f);
+                Ui.Box(root, ix + a, iy, b - a, ih, Color.Lerp(c, Color.white, white));
+            }
+        }
+
+
         private static void DrawBar(RectTransform root, float x, float y, float w, Row r)
         {
             UnityEngine.UI.Image frame = Ui.Box(root, x, y, w, BarH, Color.white);
@@ -1323,17 +1344,18 @@ namespace NightRun
             }
             float iw = w - 2f * BarInset, ih = BarH - 2f * BarInset, ix = x + BarInset, iy = y + BarInset;
             Ui.Box(root, ix, iy, iw, ih, new Color(0f, 0f, 0f, 0.35f));
-            Color baseC = r.Grey ? Ui.Dim : MachineryStyle.PROGRESS_FILL;
             float full = Px(iw, r.Value), was = Px(iw, r.Prev);
             float common = r.HasPrev ? Mathf.Min(full, was) : full;
-            if (common > 0.5f) Ui.Box(root, ix, iy, common, ih, baseC);
-            if (r.HasPrev && full > was + 0.5f) Ui.Box(root, ix + was, iy, full - was, ih, Color.Lerp(baseC, Color.white, 0.6f));
-            if (r.HasPrev && full < was - 0.5f) Ui.Box(root, ix + full, iy, was - full, ih, MachineryStyle.PROGRESS_FILL_WARNING);
+            FillBar(root, ix, iy, iw, ih, r, 0f, common, 0f);
+            if (r.HasPrev) FillBar(root, ix, iy, iw, ih, r, was, full, 0.6f);
+            if (r.HasPrev && full < was - 0.5f) Ui.Box(root, ix + full, iy, was - full, ih, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.3f));
             if (r.Ticks != null)
                 for (int k = 0; k < r.Ticks.Length; k++)
                 {
                     float tx = ix + Px(iw, r.Ticks[k]);
-                    Ui.Box(root, tx - 1f, iy, 2f, ih, new Color(0.93f, 0.90f, 0.84f, 0.55f));
+
+                    Ui.Box(root, tx - 3f, y - 2f, 6f, BarH + 4f, Ui.PanelDark);
+                    Ui.Box(root, tx - 2f, y - 1f, 4f, BarH + 2f, Ui.Ink);
                     string tip = r.TickTips != null && k < r.TickTips.Length ? r.TickTips[k] : null;
                     if (string.IsNullOrEmpty(tip) || _tipLayer == null) continue;
 

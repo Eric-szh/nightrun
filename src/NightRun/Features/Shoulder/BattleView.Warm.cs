@@ -135,7 +135,7 @@ namespace NightRun
             Shot3D shot = StrikeShots.Shoulder(Foot(_b.Player.Pos), Foot(foe.Pos), scene.Scale);
             scene.Paint(shot, shot, shot, shot);
             bool any; Rect box;
-            UnityEngine.Object.Destroy(new StrikeSight(scene.Scene, new Rect(-40f, -40f, 80f, 80f)).Fill(Vector2.zero, 30f, default(AimRing), Vector2.zero, 30f, true, null, out any, out box));
+            UnityEngine.Object.Destroy(new StrikeSight(scene.Scene, new Rect(-40f, -40f, 80f, 80f)).Fill(Vector2.zero, 30f, default(AimRing), Vector2.zero, 30f, true, null, out any, out any, out box));
             scene.Drop();
             WarmAim();
         }

@@ -392,6 +392,8 @@ namespace NightRun
                 _pendMenuId = -1;
             }
             _pendMove = false;
+            _pendWay = null;
+            _drag = null;
             _moveMode = false;
             _endArmed = false;
             _leaveArmed = false;

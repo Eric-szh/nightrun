@@ -93,7 +93,6 @@ namespace NightRun
             Ground();
             if (_drop < 0f)
             {
-                Doors();
                 foreach (KeyValuePair<string, int> who in Names()) Body(who.Key, who.Value);
                 _p.Alpha = 1f;
                 return;
@@ -146,7 +145,6 @@ namespace NightRun
         {
             _p.Box(Floor.x - 3f, Floor.y - 3f, Floor.width + 6f, Floor.height + 6f, new Color(0.23f, 0.22f, 0.27f));
             _p.Box(Floor, new Color(0.10f, 0.09f, 0.125f));
-            Grid grid = Hand().In.Grid;
             int across = Mathf.CeilToInt(Floor.width / _cell) + 1;
             var cells = new List<Pos>();
             for (int y = _y1 - 3; y <= _y1 + 1; y++)
@@ -156,27 +154,48 @@ namespace NightRun
                 Pos p = at;
                 Block("tile:" + p.X + "," + p.Y, "", p, 0f, TileAt(p), (w, px, py) => BattleView.PonderFloor(w, p.X, p.Y, px, py, _cell));
             }
-            Battle now = _snap.In;
 
-            foreach (Pos at in cells)
+            foreach (Pos p in cells)
             {
-                Pos p = at;
-                Container box = now.Containers.Find(k => k.Pos == p);
-                if (box != null)
-                {
-                    Block("prop:" + p.X + "," + p.Y, "crate" + box.Searched + box.Emptied, p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderCrate(w, now, box, px, py, _cell));
-                    continue;
-                }
-                if (now.Alarm != null && now.Alarm.Cell == p)
-                {
-                    Block("prop:" + p.X + "," + p.Y, "alarm" + now.Alarm.State, p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderAlarm(w, now, px, py, _cell));
-                    continue;
-                }
-                if (!grid.InBounds(p) || grid.Walkable(p)) continue;
-                bool wall = grid.Get(p) != Terrain.HalfCover;
-                Block("prop:" + p.X + "," + p.Y, wall ? "wall" : "cover", p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderProp(w, wall, px, py, _cell));
+                string look;
+                Action<RectTransform, float, float> lay;
+                if (Thing(_snap.In, p, out look, out lay)) Block("prop:" + p.X + "," + p.Y, look, p, _cell * 0.5f, ThingAt(p), lay);
             }
             _p.Box(Floor.x, Floor.yMax - 18f, Floor.width, 18f, new Color(0.10f, 0.09f, 0.125f));
+        }
+
+
+
+
+
+        private bool Thing(Battle b, Pos p, out string look, out Action<RectTransform, float, float> lay)
+        {
+            Container box = b.Containers.Find(k => k.Pos == p);
+            Door door = b.Doors.Find(d => d.Pos == p);
+            if (box != null)
+            {
+                look = "crate" + box.Searched + box.Emptied;
+                lay = (w, px, py) => BattleView.PonderCrate(w, b, box, px, py, _cell);
+            }
+            else if (b.Alarm != null && b.Alarm.Cell == p)
+            {
+                look = "alarm" + b.Alarm.State;
+                lay = (w, px, py) => BattleView.PonderAlarm(w, b, px, py, _cell);
+            }
+            else if (door != null)
+            {
+
+                look = "door" + door.Open + door.Locked + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b.Grid);
+                lay = (w, px, py) => BattleView.PonderDoor(w, b, door, px, py, _cell);
+            }
+            else if (b.Grid.InBounds(p) && !b.Grid.Walkable(p))
+            {
+                bool wall = b.Grid.Get(p) != Terrain.HalfCover;
+                look = wall ? "wall" : "cover";
+                lay = (w, px, py) => BattleView.PonderProp(w, wall, px, py, _cell);
+            }
+            else { look = null; lay = null; }
+            return lay != null;
         }
 
 
@@ -194,20 +213,6 @@ namespace NightRun
                     lay(w, c.x - seen.x, c.y - seen.y);
                 });
             _p.Alpha = keep;
-        }
-
-
-        private void Doors()
-        {
-            Battle start = _film.Show.Start;
-            foreach (Door d in start.Doors)
-            {
-                Door door = d;
-                float keep = _p.Alpha, lift;
-                if (Fallen(ThingAt(door.Pos), out lift))
-                    _p.Group("door:" + door.Id, "", Ox, Oy - lift, 1f, root => BattleView.PonderDoor(root, start, door, _cell));
-                _p.Alpha = keep;
-            }
         }
 
         private string SnapKey { get { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_snap.In) + "|" + _snap.Aim.Key + "|" + _cell; } }
@@ -683,9 +688,6 @@ namespace NightRun
                 tall += HandBlock.KickRowH;
                 HandBlock.SetHeight(block, 0f, tall);
                 RectTransform row = HandBlock.CellsRow(block, SideCol.W, b.KickCapOf(gun.Weapon), b.KickNow(b.Find(Battle.HeroId), gun), 0);
-
-                var last = (RectTransform)row.GetChild(row.childCount - 1);
-                row.sizeDelta = new Vector2(last.anchoredPosition.x + last.sizeDelta.x, row.sizeDelta.y);
                 Part("hand.recoil", row);
             }
             else if (kick.Has)

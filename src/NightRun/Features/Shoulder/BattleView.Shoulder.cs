@@ -855,11 +855,11 @@ namespace NightRun
                 AimRing ring = a.Rings[0];
                 float one;
                 Vector2 foot = On(_now, Stands(PosOf(ring.TargetId)), out one);
-                bool any, covered = ring.CoverCut > 0; Rect box;
-                Texture2D t = _sight.Fill(mid, r, ring, foot, one, covered, null, out any, out box);
-                if (any || !covered) { Put(n, t, box); return; }
+                bool any, behind, covered = ring.CoverCut > 0; Rect box;
+                Texture2D t = _sight.Fill(mid, r, ring, foot, one, covered, null, out any, out behind, out box);
+                if (any || !covered && !behind) { Put(n, t, box); return; }
                 UnityEngine.Object.Destroy(t);
-                _sightJobs.Enqueue(() => Put(n, _sight.Fill(mid, r, ring, foot, one, true, new StrikeSight(_scene.Scene, _seen, true), out any, out box), box));
+                _sightJobs.Enqueue(() => Put(n, _sight.Fill(mid, r, ring, foot, one, covered, new StrikeSight(_scene.Scene, _seen, true), out any, out behind, out box), box));
             }
 
             private void Put(int n, Texture2D t, Rect box)

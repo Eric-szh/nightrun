@@ -20,8 +20,19 @@ namespace NightRun.Rules
 
         public string IntoWide = null;
 
+        public string[] IntoTall = null;
 
-        internal static Topple Shelf(Battle b) { return new Topple { Pain = b.Cfg.ShelfTipPain, Stun = b.Cfg.ShelfTipStun, Ap = b.Cfg.CostOther, Hit = false, Into = null }; }
+
+        internal static Topple Shelf(Battle b) { return new Topple { Pain = b.Cfg.ShelfTipPain, Stun = b.Cfg.ShelfTipStun, Ap = b.Cfg.CostOther, Hit = false }; }
+
+
+        internal void ShelfFacing(Pos d)
+        {
+            string way = d.X > 0 ? "e" : d.X < 0 ? "w" : d.Y > 0 ? "s" : "n";
+            Into = "nightrun:shelf_fallen_" + way;
+            IntoWide = d.X != 0 ? "nightrun:shelf_wide_" + way : null;
+            IntoTall = d.Y != 0 ? new[] { "nightrun:shelf_up_" + way, "nightrun:shelf_low_" + way } : null;
+        }
     }
 
 
@@ -65,12 +76,16 @@ namespace NightRun.Rules
             if (by.IsAlly) Packs.Stir(b);
             Topple t = b.ToppleAt(c);
             PoolsState.Pool? thing = null;
-            if (t.Into == null) b.ShelfDown(c); else thing = b.TakeToppled(c);
+            bool shelf = b.IsShelf(c);
+            if (shelf) { t.ShelfFacing(new Pos(cells[0].X - c.X, cells[0].Y - c.Y)); b.ShelfGone(c); thing = GroundPlay.Fresh(GroundKinds.Find(b, t.Into)); }
+            else thing = b.TakeToppled(c);
             List<Unit> hit = b.TipHits(cells);
+
+            if (shelf && thing != null) b.LayToppled(thing.Value, t, cells);
             b.Emit(EventType.ShelfTipped, by.Id, hit.Count, hit.Count, c, cells[0]);
-            if (thing != null) b.NameGround(thing.Value.KindId);
+            if (thing != null && !shelf) b.NameGround(thing.Value.KindId);
             foreach (Unit v in hit) b.ResolveAttack(AttackSpecs.Shelf(b, by, v, t));
-            if (thing != null) b.LayToppled(thing.Value, t, cells);
+            if (thing != null && !shelf) { b.LayToppled(thing.Value, t, cells); b.Tape?.Retake(b); }
             b.MakeNoise(4, c, NoiseKind.Thud, b.AnyoneCalmNear(c));
             if (by.IsAlly) foreach (Unit v in hit) if (!v.IsAlly && !v.Down) b.OnPlayerAttacked(v, by);
         }

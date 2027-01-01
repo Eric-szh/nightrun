@@ -113,6 +113,7 @@ namespace NightRun.Rules
 
                 case EventType.DualShot: case EventType.FiredAgain: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
                 case EventType.Ached:
+                case EventType.ShelfTipped:
                 case EventType.Knocked:
                 case EventType.KickedBack:
                 case EventType.HandShot: case EventType.HandThorn:
@@ -136,6 +137,7 @@ namespace NightRun.Rules
                 case EventType.GroundWorn:
                 case EventType.PopperFired:
                 case EventType.CaneHooked:
+                case EventType.Linked:
                 case EventType.Shattered:
                 case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
                 case EventType.AttackBroken:
@@ -244,13 +246,15 @@ namespace NightRun.Rules
         public int ChargeAt(out int hit)
         {
             int run = -1;
+            bool rang = false;
             for (int i = 0; i < _queue.Count; i++)
             {
                 BattleEvent n = At(i);
                 bool his = run < 0 || n.UnitId == At(run).UnitId;
                 if (n.Type == EventType.Moved && run < 0) run = i;
                 else if (his && (n.Type == EventType.MeleeHit || n.Type == EventType.MeleeMiss)) { hit = i; return run; }
-                else if (Breaks(n) && !(his && NextStrike(n.Type))) break;
+                else if (n.Type == EventType.Noise && n.TargetId == NoiseKind.Thud) rang = true;
+                else if (Breaks(n) && !(rang && n.Type != EventType.GuardShot) && !(his && NextStrike(n.Type))) break;
             }
             hit = -1;
             return -1;

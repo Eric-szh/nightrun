@@ -15,6 +15,7 @@ namespace NightRun
         private static BattleAction Mine(BattleAction a)
         {
             if (_b != null && _b.Player != null) a.ActorId = _b.MyDoer(a.Type).Id;
+            if (a.Hand < 0) a.Picked = _hand + 1;
             return a;
         }
 

@@ -67,7 +67,7 @@ namespace NightRun
         }
 
 
-        internal static GameItem SpawnPlain(string id) { return CanMake(id) ? ModHelper.SpawnItem(Fallback101(id)) : NotMade(id); }
+        internal static GameItem SpawnPlain(string id) { return CanMake(id) ? Honest(ModHelper.SpawnItem(Fallback101(id))) : NotMade(id); }
 
 
         private static GameItem NotMade(string id)

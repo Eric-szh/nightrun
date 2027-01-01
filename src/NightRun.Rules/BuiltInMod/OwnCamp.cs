@@ -29,6 +29,7 @@ namespace NightRunBuiltIn
             moment(source, "camp_end", Site, "trip_end", null, End);
             OwnCampHomes.Register(source, lookup);
             OwnCampWild.Register(source, lookup);
+            OwnCampOrders.Register(lookup);
             OwnCampPeople.Register(lookup);
             OwnCampJobs.Register(lookup);
             OwnCampEvents.Register(lookup);
@@ -44,6 +45,7 @@ namespace NightRunBuiltIn
             if (rep >= Trusted) Set(ctx, "camp.pass", 1);
             if (!Roll(ctx, EventPerMille)) Do(ctx, "absent", R("room", EventStop));
             OwnCampPeople.Stock(ctx);
+            OwnCampOrders.Depart(ctx);
             OwnCampHomes.Depart(ctx);
             OwnCampWild.Depart(ctx, rep);
         }
@@ -71,6 +73,7 @@ namespace NightRunBuiltIn
         private static void End(Row ctx)
         {
             OwnCampJobs.Remember(ctx);
+            OwnCampOrders.End(ctx);
             bool seen = (bool)ctx["spotted"];
             int jobs = Get(ctx, "camp.rep_old") + (seen ? 0 : Get(ctx, "camp.rep"));
             if (jobs != 0) AddRep(ctx, jobs, "rep_jobs");

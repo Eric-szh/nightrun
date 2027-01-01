@@ -444,11 +444,12 @@ namespace NightRun
                 else { st = StackOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, false, false, true); row = st.Status; }
                 RectTransform own = Ui.Rect(_statusLayer, "status_unit", 0f, 0f, CanvasW, CanvasH);
                 HeadFollow.Begin(own, u.Id);
-                own = HeadNode(own, FrameOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, st));
+                HeadFrame frame = FrameOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, st);
+                own = HeadNode(own, frame);
                 float tailW = tail == null ? 0f : (NumWidth(tail, 14f) + 2f) * k;
                 HeadRow.Icons fit = HeadRow.Fit(row, marks.Count, 22f * k, tailW);
                 Ui.Box(own, fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H, HdPlate);
-                _statusRects.Add(new KeyValuePair<int, Rect>(u.Id, new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H)));
+                _statusRects.Add(new KeyValuePair<HeadFrame, Rect>(frame, new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H)));
                 var drawn = new List<string>();
                 int n = fit.Shown + (fit.More ? 1 : 0);
                 for (int i = 0; i < n; i++)
@@ -499,7 +500,7 @@ namespace NightRun
                 case "nr_icon_chase": return Color.white;
                 case "nr_icon_pain": return e.Tone == 2 ? HdHot : new Color(0.96f, 0.60f, 0.33f);
                 case "nr_icon_aim": case "nr_icon_stun": case "nr_icon_watch": case "nr_icon_retaliate": case "nr_icon_dazzle":
-                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": case "nr_icon_pinned": case "nr_icon_fear": return HdYellow;
+                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": case "nr_icon_pinned": case "nr_icon_fear": case "nr_icon_linked": return HdYellow;
             }
             return HdArmor;
         }

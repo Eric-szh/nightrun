@@ -415,7 +415,7 @@ namespace NightRun.Rules
                 _plan.On.Add(ti);
                 _plan.Note(x.HitAdd, x.DmgPct);
                 if (!_lines) return;
-                _plan.Lines.Add(_b.YourLine(_h, x.Pull.Hand, ti, i, (i > 0 && ti != last ? _b.Cfg.SweepSwitchPenalty : 0) + _cut - x.HitAdd, x.Pull.Origin, x.Planned, x.Lead));
+                _plan.Lines.Add(_b.YourLine(_h, x.Pull.Hand, ti, i, _b.SwitchCut(x.W, i > 0 && ti != last) + _cut - x.HitAdd, x.Pull.Origin, x.Planned, x.Lead));
                 _plan.Recoil.Add(_b.RecoilHit(x.By, x.W, i, x.Planned));
             }
 

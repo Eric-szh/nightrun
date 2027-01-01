@@ -144,7 +144,8 @@ namespace NightRun
         private sealed class VestGuard
         {
             public GameItem Vest;
-            public Func<GameItem, GameInventory, bool> Prev;
+            public Func<GameItem, GameInventory, bool> Prev, PrevTake;
+            public bool Take(GameItem item, GameInventory inv) { return !Settling(item) && (PrevTake == null || PrevTake(item, inv)); }
             public bool May(GameItem item, GameInventory inv)
             {
                 if (Prev != null && !Prev(item, inv)) return false;
@@ -193,12 +194,13 @@ namespace NightRun
             bool any = false;
             foreach (GameInventory inv in PlateInventories(vest))
             {
-                Func<GameItem, GameInventory, bool> f = inv.mayInventoryAddItemFunc;
-                if (f != null && f.Target is VestGuard) continue;
-                var g = new VestGuard { Vest = vest, Prev = f };
-                inv.mayInventoryAddItemFunc = g.May;
-                Func<GameItem, GameInventory, bool> take = inv.mayInventoryRemoveItemFunc;
-                inv.mayInventoryRemoveItemFunc = (item, i) => !Settling(item) && (take == null || take(item, i));
+
+                Func<GameItem, GameInventory, bool> add = inv.mayInventoryAddItemFunc, take = inv.mayInventoryRemoveItemFunc;
+                bool needAdd = add == null || !(add.Target is VestGuard), needTake = take == null || !(take.Target is VestGuard);
+                if (!needAdd && !needTake) continue;
+                var g = new VestGuard { Vest = vest, Prev = add, PrevTake = take };
+                if (needAdd) inv.mayInventoryAddItemFunc = g.May;
+                if (needTake) inv.mayInventoryRemoveItemFunc = g.Take;
                 g.Hook(inv as GameSlotInventory);
                 any = true;
             }
@@ -209,11 +211,12 @@ namespace NightRun
         {
             if (n == null || depth > 6 || !seen.Add(n)) return;
             GameInventory inv = n as GameInventory;
-            if (inv != null) { if (!list.Contains(inv)) list.Add(inv); return; }
+            if (inv != null) { if (inv is GameSlotInventory && !list.Contains(inv)) list.Add(inv); return; }
             List<GraphNodeStorage> kids = n.children;
             if (kids == null) return;
             foreach (GraphNodeStorage k in kids) CollectInventories(k, depth + 1, seen, list);
         }
+
 
 
         internal static List<GameInventory> PlateInventories(GameItem vest)
@@ -224,7 +227,7 @@ namespace NightRun
             foreach (GraphNodeStorage c in vest.children) CollectInventories(c, 0, seen, list);
             GameItem plate = PlateOfVest(vest);
             GameInventory pin = plate != null ? plate.parentInventory : null;
-            if (pin != null && !list.Contains(pin)) list.Add(pin);
+            if (pin is GameSlotInventory && !list.Contains(pin)) list.Add(pin);
             return list;
         }
 
@@ -1250,7 +1253,7 @@ namespace NightRun
         {
             foreach (GameItem child in gun.FindAllChildItems())
             {
-                if (child == null || child.identifier != Rules.GunParts.PistolGripId) continue;
+                if (child == null || !GivesOneHand(child)) continue;
                 GameInventory slot = child.parentInventory;
                 object done;
                 if (slot == null || _gripSlots.TryGetValue(slot, out done)) return;
@@ -1264,15 +1267,18 @@ namespace NightRun
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameInventory, object> _gripSlots
             = new System.Runtime.CompilerServices.ConditionalWeakTable<GameInventory, object>();
 
+        private static bool GivesOneHand(GameItem part) { return (GameBridge.PartFxOf(part) & Rules.GunPart.PistolGrip) != 0; }
+
         private static bool MayPullGrip(GameItem gun, GameItem item)
         {
             try
             {
-                if (item == null || item.identifier != Rules.GunParts.PistolGripId || _carried == null) return true;
+                if (item == null || !GivesOneHand(item) || _carried == null) return true;
                 int hand = ItemIn(0) == gun ? 0 : ItemIn(1) == gun ? 1 : -1;
                 if (hand < 0) return true;
                 GameItem there = ItemIn(1 - hand);
                 if (there == null || there == gun) return true;
+                if (!GameBridge.GunSpec(gun, RunSession.Config, null, false, true).TwoHanded) return true;
 
                 if (UnityEngine.Input.anyKey) LockHint(Rules.Loc.T("nightrun.gear.grip_twohand", NoBreak(item.name), NoBreak(gun.name), HandLabel(1 - hand), NoBreak(there.name)));
                 return false;

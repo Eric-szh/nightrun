@@ -21,7 +21,7 @@ namespace NightRun
         internal static string Of(string source, string key) { return source == ModApi.Id || key.IndexOf(':') > 0 ? Loc.T(key) : GameText.OfMod(source, key); }
 
 
-        internal static string Of(string source, AllyText t) { return Fill(Of(source, t.Key), t.Args); }
+        internal static string Of(string source, AllyText t) { return Fill(Of(source, t.Key), Array.ConvertAll(t.Args, a => a is ItemArg ? RunSession.ItemNameById(((ItemArg)a).Id) : a)); }
 
 
         internal static string FromLine(string source) { return Loc.T("nightrun.tip.panel_source", SourceName(source)); }

@@ -801,16 +801,6 @@ namespace NightRun
 
 
 
-
-
-
-        public static string Threat(LocationCard card, bool denSeen, RulesConfig cfg)
-        {
-            if (card == null) return "";
-            return !denSeen && card.Tier >= cfg.NeedsFromTier ? Loc.T("nightrun.board.threat_far", card.Dangers) : card.Dangers;
-        }
-
-
         public static int AlertDecayDaysLeft(int storedDay, int today, int decay)
         {
             if (decay <= 0) return 0;
@@ -868,13 +858,14 @@ namespace NightRun
             }
             string[,] rows = {
                 { Loc.T("nightrun.board.row_who"), card.Who },
-                { Loc.T("nightrun.board.row_threat"), Threat(card, RunSession.DenSeen(), cfg) },
+                { Loc.T("nightrun.board.row_threat"), card.Dangers },
+                { Loc.T("nightrun.board.row_needs"), Loc.T(RunSession.NeedsOn(card) ? "nightrun.board.needs_yes" : "nightrun.board.needs_no") },
                 { Loc.T("nightrun.board.row_loot"), card.Loot },
                 { Loc.T("nightrun.board.row_alert"), alertText },
                 { Loc.T("nightrun.board.row_tonight"), closed ? Loc.T("nightrun.board.tonight_closed") : TonightName(tonight) },
                 { Loc.T("nightrun.board.row_challenge"), chalText } };
             int schedShift = 0;
-            int tonightIndex = 4, chalIndex = 5;
+            int tonightIndex = 5, chalIndex = 6;
             for (int i = 0; i < rows.GetLength(0); i++)
             {
                 float top = y;

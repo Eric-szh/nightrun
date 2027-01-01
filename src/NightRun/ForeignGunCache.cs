@@ -15,7 +15,7 @@ namespace NightRun
     internal sealed class ForeignGunCache
     {
         public const string FileName = "foreign_gun_cache.txt";
-        private const string Head = "nightrun-guns\t5";
+        private const string Head = "nightrun-guns\t7";
         private const string Tail = "end";
 
         public sealed class Gun
@@ -162,6 +162,7 @@ namespace NightRun
                     t.CaliberAs = int.Parse(f[18]);
                     t.Declared = ParseFour(f[19]);
                     t.Style = g.Stats[GunMods.Style];
+                    t.PistolGrip = (g.Parts & GunPart.PistolGrip) != 0;
                     if (f[20] == "1") t.Mag = new MagInfo { Id = f[21], Tag = int.Parse(f[22]), FirepowerPct = int.Parse(f[23]), Text = f[24].Length > 0 ? f[24] : null };
                     c.Guns.Add(g);
                 }

@@ -13,7 +13,7 @@ namespace NightRun.Rules
         {
             ActionQuote no;
             int cost = b.AimCost(actor, a.Hand), hand = b.AimHand(actor, a.Hand);
-            var price = new ActionPrice { Ap = cost, Stamina = b.AimStaminaOf(actor), Free = cost == 0 ? FreeUse.Aim : FreeUse.None };
+            var price = new ActionPrice { Ap = cost, Stamina = b.AimStaminaOf(actor), Free = cost == 0 && !b.FarAimFree(actor, b.AimGun(actor, a.Hand)) ? FreeUse.Aim : FreeUse.None };
             bool stack = Stacking(b, actor, a.Hand, hand);
             if (stack)
             {
@@ -58,6 +58,7 @@ namespace NightRun.Rules
                 b.Emit(EventType.Aimed, actor.Id, 0, 0, actor.Pos, actor.Pos);
             }
             GunParts.AfterAimAction(b, actor);
+            b.Glint(actor, q.Plan.Hand);
         }
 
 

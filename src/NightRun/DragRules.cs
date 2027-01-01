@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRun
@@ -48,6 +49,9 @@ namespace NightRun
     internal static class DragRules
     {
         public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new UpgradeTree.Rule(), new GearCase.Rule(), new TurretRepair.BodyRule(), new TurretRepair.ArmorRule(), new TurretUpgrade.SmallRule(), new RatPackDrag.Rule(), new RatBlueBlood.Rule() };
+
+
+        internal static void RepairedTip(TipSink b) { b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true); }
 
 
         internal static int UseOne(GameItem stack)

@@ -72,8 +72,13 @@ namespace NightRun.Rules
             double u, high;
             p.Slices[i].Pick(left, part, out u, out high);
             u += _cx; high += _cy;
-            return new Heading { Phi = _turn + Math.Atan2(u, _far), At = Math.Sqrt(_far * _far + u * u), High = high, Part = part, On = p.Slices[i].On };
+            Heading h = Toward(u, high);
+            h.Part = part; h.On = p.Slices[i].On;
+            return h;
         }
+
+
+        internal Heading Toward(double u, double high) { return new Heading { Phi = _turn + Math.Atan2(u, _far), At = Math.Sqrt(_far * _far + u * u), High = high }; }
 
 
         internal void Split(double hit, double[] parts)
@@ -86,7 +91,9 @@ namespace NightRun.Rules
         internal Heading Across(double a, double part)
         {
             double u = _cx + _ring * Math.Sin(a);
-            return new Heading { Phi = _turn + Math.Atan2(u, _far), At = Math.Sqrt(_far * _far + u * u), High = _cy + (2 * part - 1) * _ring * Math.Cos(a), Part = part };
+            Heading h = Toward(u, _cy + (2 * part - 1) * _ring * Math.Cos(a));
+            h.Part = part;
+            return h;
         }
 
 

@@ -9,17 +9,17 @@ namespace NightRun.Rules
         private static ActionQuote CheckMove(Battle b, Unit actor, BattleAction a)
         {
             ActionQuote no;
-            int free = b.FreeStepsTo(actor, a.Cell);
+            int free = b.FreeStepsTo(actor, a.Cell, a.Way);
             ActionPrice price = MoveBudget.Of(b, actor).Price(free, b.EngagedFoesAt(actor.Pos).Count > 0);
             if (!Ap(actor, price.Ap + price.DisengageAp, out no)) return no;
-            if (!b.CanWalkTo(actor, a.Cell, b.MoveCellsOf(actor))) return ActionQuote.No("reach");
+            if (!b.CanWalkTo(actor, a.Cell, b.MoveCellsOf(actor), a.Way)) return ActionQuote.No("reach");
             return ActionQuote.Yes(new ActionPlan { Do = a }, price);
         }
 
 
         private static bool PerformMove(Battle b, IActionHost h, Unit actor, in ActionQuote q)
         {
-            if (!h.WalkTo(actor, q.Plan.Do.Cell, b.MoveCellsOf(actor))) return false;
+            if (!h.WalkTo(actor, q.Plan.Do.Cell, b.MoveCellsOf(actor), way: q.Plan.Do.Way)) return false;
             Pay(actor, q);
             if (q.FreeSteps == 0 && actor.SprintMoves > 0) actor.SprintMoves--;
             return true;
@@ -38,9 +38,19 @@ namespace NightRun.Rules
             if (w == null || !w.IsMelee) return ActionQuote.No("weapon");
             string why;
             if (b.ZapMeleeBlocked(actor, w, a.Hand, out why)) return ActionQuote.No(why);
+            if (a.TargetId < 0) return CheckRam(b, actor, a, w, price);
             if (!CanTarget(t)) return ActionQuote.No("target");
             if (!CanWalkIn(b, actor, a, t)) return ActionQuote.No("reach");
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, price);
+        }
+
+
+        private static ActionQuote CheckRam(Battle b, Unit actor, BattleAction a, WeaponSpec w, ActionPrice price)
+        {
+            if (!w.Has(MeleeFx.Ram) || !b.Rammable(a.Cell, a.Cell2)) return ActionQuote.No("target");
+            if (b.Grid.RangeCells(actor.Pos, a.Cell2) < b.Cfg.ChargeRunupCells) return ActionQuote.No("reach");
+            if (!b.CanWalkTo(actor, a.Cell, b.WalkInCells(actor, a.Type))) return ActionQuote.No("reach");
+            return ActionQuote.Yes(new ActionPlan { Do = a }, price);
         }
 
 
@@ -86,13 +96,27 @@ namespace NightRun.Rules
             BattleAction a = q.Plan.Do;
             Unit t = q.Plan.Target;
             WeaponSpec w = b.WeaponInHand(actor, a.Hand);
+            if (a.TargetId < 0) return PerformRam(b, h, actor, q, w);
             int dmgPct = b.ChargeDamagePct(actor.Pos, t.Pos);
             if (!WalkIn(b, h, actor, a)) return false;
             Pay(actor, q);
             actor.ChargeUsed = true;
             if (!Strikes(b, actor, a, t)) return true;
             int nth = b.Attacked(actor);
-            Blow(h, () => b.ResolveAttack(AttackSpecs.Charge(b, actor, w, t, a.Hand, dmgPct, nth)));
+            Blow(h, () => b.ResolveAttack(AttackSpecs.Charge(b, actor, w, t, SwingHand(actor, a), dmgPct, nth)));
+            return true;
+        }
+
+        private static bool PerformRam(Battle b, IActionHost h, Unit actor, in ActionQuote q, WeaponSpec w)
+        {
+            BattleAction a = q.Plan.Do;
+            int dmgPct = b.ChargeDamagePct(actor.Pos, a.Cell2);
+            if (!WalkIn(b, h, actor, a)) return false;
+            Pay(actor, q);
+            actor.ChargeUsed = true;
+            if (!b.RamLands(actor, a)) return true;
+            b.Attacked(actor);
+            h.RamCrash(actor, a.Cell2, w, dmgPct);
             return true;
         }
 

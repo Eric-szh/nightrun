@@ -730,6 +730,8 @@ namespace NightRun.Rules
             c.CardLocked = v.B("CardLocked", c.CardLocked);
             c.Locked = v.B("Locked", c.Locked);
             c.Absent = v.B("Absent", c.Absent);
+            c.Cover = v.B("Cover", c.Cover);
+            c.At = v.I("At", c.At);
         }
 
         public static void Door(RecVisitor v, Door d)
@@ -1058,6 +1060,7 @@ namespace NightRun.Rules
             s.HasRemains = v.B("HasRemains", s.HasRemains);
             s.RemainsAt = v.P("RemainsAt", s.RemainsAt);
             s.NoBoxes = v.IA("NoBoxes", s.NoBoxes);
+            s.CoverLoot = v.IA("CoverLoot", s.CoverLoot);
             s.Core = v.B("Core", s.Core);
             s.Boss = v.B("Boss", s.Boss);
             s.Memory = v.O("Memory", s.Memory, Memory);
@@ -1135,8 +1138,10 @@ namespace NightRun.Rules
             a.Type = (ActionType)v.I("Type", (int)a.Type);
             a.Cell = v.P("Cell", a.Cell);
             a.Cell2 = v.P("Cell2", a.Cell2);
+            if (v.Reading || a.Way != null) a.Way = v.PA("Way", a.Way);
             a.TargetId = v.I("TargetId", a.TargetId);
             a.Hand = v.I("Hand", a.Hand);
+            a.Picked = v.I("Picked", a.Picked);
             a.Item = (ItemKind)v.I("Item", (int)a.Item);
             a.TargetId2 = v.I("TargetId2", a.TargetId2);
             a.Boost = v.I("Boost", a.Boost);

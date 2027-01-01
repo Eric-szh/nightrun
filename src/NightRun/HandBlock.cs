@@ -80,6 +80,12 @@ namespace NightRun
         }
 
 
+        private const float MinCellStep = 8f;
+
+
+
+
+
         internal static RectTransform CellsRow(UiButton block, float handW, int cap, int now, int add)
         {
             const float cell = 14f, cellStep = 18f;
@@ -87,6 +93,8 @@ namespace NightRun
             float width, left;
             RectTransform row = KickRow(block, handW, out width, out left);
             float step = Mathf.Min(cellStep, Mathf.Floor((width - left) / n)), size = Mathf.Min(cell, step - 2f);
+            if (step < MinCellStep) { CellsBar(row, block.Label.color, width, left, cap, now, add); return row; }
+            row.sizeDelta = new Vector2(left + (n - 1) * step + size, row.sizeDelta.y);
             for (int i = 0; i < n; i++)
             {
                 float x = left + i * step, y = Mathf.Round((KickRowH - 2f - size) / 2f);
@@ -100,6 +108,30 @@ namespace NightRun
         private static readonly Color KickEmpty = new Color(0.55f, 0.60f, 0.72f);
 
 
+        private static void CellsBar(RectTransform row, Color ink, float width, float left, int cap, int now, int add)
+        {
+            float bar, y;
+            NumberBar(row, ink, width, left, (now + add) + "/" + cap, cap + "/" + cap, out bar, out y);
+            Share(row, left, y, bar, Mathf.Min(1f, (now + add) / (float)cap), now + add > cap ? Ui.Bad : KickNext);
+            Share(row, left, y, bar, Mathf.Min(1f, now / (float)cap), KickUsed);
+        }
+
+
+
+
+
+        private static void NumberBar(RectTransform row, Color ink, float width, float left, string text, string longest, out float bar, out float y)
+        {
+            TextMeshProUGUI num = Ui.Text(row, 0f, 0f, width, KickRowH - 2f, KickWordSize, TextAlignmentOptions.Left, ink, text);
+            num.enableWordWrapping = false;
+            float numW = Mathf.Ceil(num.GetPreferredValues(longest, 1000f, 0f).x);
+            bar = Mathf.Min(BarW, width - left - 6f - numW);
+            num.rectTransform.anchoredPosition = new Vector2(left + bar + 6f, 0f);
+            y = Mathf.Round((KickRowH - 2f - BarH) / 2f);
+            Ui.Box(row, left, y, bar, BarH, KickBack);
+        }
+
+
 
 
 
@@ -111,15 +143,8 @@ namespace NightRun
             aim = aim && r.After >= 0;
             text = r.Now > 0 ? "-" + r.Now + "%" : "0%";
             if (aim) text = Loc.T("nightrun.battle.recoil_next", text, r.After > 0 ? "-" + r.After + "%" : "0%");
-            TextMeshProUGUI num = Ui.Text(row, 0f, 0f, width, KickRowH - 2f, KickWordSize, TextAlignmentOptions.Left, block.Label.color, text);
-            num.enableWordWrapping = false;
-
-            float numW = Mathf.Ceil(num.GetPreferredValues(Loc.T("nightrun.battle.recoil_next", "-99%", "-99%"), 1000f, 0f).x);
-            float bar = Mathf.Min(BarW, width - left - 6f - numW);
-            num.rectTransform.anchoredPosition = new Vector2(left + bar + 6f, 0f);
-
-            float y = Mathf.Round((KickRowH - 2f - BarH) / 2f);
-            Ui.Box(row, left, y, bar, BarH, KickBack);
+            float bar, y;
+            NumberBar(row, block.Label.color, width, left, text, Loc.T("nightrun.battle.recoil_next", "-99%", "-99%"), out bar, out y);
             if (aim) Fill(row, left, y, bar, r.After, KickNext);
             Fill(row, left, y, bar, r.Now, KickUsed);
             return row;
@@ -127,9 +152,14 @@ namespace NightRun
 
         private static void Fill(RectTransform row, float left, float y, float bar, int points, Color color)
         {
-            if (points <= 0) return;
-            float w = Mathf.Max(2f, Mathf.Round((bar - 4f) * Mathf.Min(1f, points / BarFull)));
-            Ui.Box(row, left + 2f, y + 2f, w, BarH - 4f, color);
+            Share(row, left, y, bar, Mathf.Min(1f, points / BarFull), color);
+        }
+
+
+        private static void Share(RectTransform row, float left, float y, float bar, float share, Color color)
+        {
+            if (share <= 0f) return;
+            Ui.Box(row, left + 2f, y + 2f, Mathf.Max(2f, Mathf.Round((bar - 4f) * share)), BarH - 4f, color);
         }
     }
 }

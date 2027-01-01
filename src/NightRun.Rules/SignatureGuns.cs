@@ -47,7 +47,9 @@ namespace NightRun.Rules
     public sealed class SignatureKnifeDef
     {
         public string Id;
-        public int Damage, Style;
+
+        public int Damage;
+        public int Style;
         public MeleeFx Fx;
     }
 
@@ -62,6 +64,9 @@ namespace NightRun.Rules
     {
 
         public const string FxTag = "nightrun.gun_fx";
+
+
+        private static readonly string[] PoolOnly = { "lin_smg", "lin_sr" };
 
 
         public static readonly SignatureGunDef[] Guns =
@@ -79,6 +84,8 @@ namespace NightRun.Rules
         public static readonly SignatureKnifeDef[] Knives =
         {
             new SignatureKnifeDef { Id = "lin_knife", Damage = 40, Style = 100, Fx = MeleeFx.Silence },
+            new SignatureKnifeDef { Id = "lin_preview_dual", Style = 115, Fx = MeleeFx.Link },
+            new SignatureKnifeDef { Id = "lin_preview_dual_fire", Style = 135, Fx = MeleeFx.Link },
         };
 
 
@@ -89,6 +96,9 @@ namespace NightRun.Rules
                 if (d.Id == id && (d.Needs == null || Has(fitted, d.Needs))) return d;
             return null;
         }
+
+
+        public static bool UpgradeOnly(string id) { return Of(id, null) != null || Array.IndexOf(PoolOnly, id) >= 0; }
 
         public static SignatureKnifeDef Knife(string id)
         {

@@ -232,7 +232,7 @@ namespace NightRun
         private static bool DevTryFitLoose(string gunId, List<string> already, string modId, out string shape)
         {
             shape = "";
-            GameItem probe = ModHelper.SpawnItem(gunId);
+            GameItem probe = ItemDraft.Create(gunId);
             if (probe == null) return false;
             try
             {

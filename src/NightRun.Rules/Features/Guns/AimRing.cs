@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace NightRun.Rules
@@ -26,6 +27,11 @@ namespace NightRun.Rules
         public double FromX, FromY;
 
         internal List<CoverGeometry.Solid> Occ;
+
+
+        public Func<double, Func<double, bool>> Fronts() { return Of == null ? null : Of.FrontStops(Line); }
+        internal Battle Of;
+        internal ShotLine Line;
 
 
         public bool Stops(double side, double up)

@@ -11,10 +11,10 @@ namespace NightRunBuiltIn
     {
         public static void Register(string source, Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>> mode)
         {
-            mode(source, "Burst", Def("burst", "tip_args", new[] { "next" }, "button_from", 0, "default", true, "start_option", 0, "one_pull_if_one", true,
+            mode(source, "Burst", Def("burst", "tip_args", new[] { "next" }, "button_from", 0, "close_burst", true, "default", true, "start_option", 0, "one_pull_if_one", true,
                 "one_name_key", "nightrun.battle.mode_single", "shell_name_key", "nightrun.tip.ap_shot"), AtAim);
             mode(source, "Single", Def("single", "tip_args", new[] { "next" }, "min_shots", 2, "button_from", 2, "fixed_shots", 1, "costs_as_single", true, "suppresses", false, "one_pull", true, "start_option", 1), AtAim);
-            mode(source, "Sweep", Def("sweep", "tip_args", new[] { "next" }, "class_note_key", "nightrun.tip.class_mode_sweep", "min_shots", 2, "button_from", 2, "lists_targets", true, "start_option", 2), Sweep);
+            mode(source, "Sweep", Def("sweep", "tip_args", new[] { "next" }, "class_note_key", "nightrun.tip.class_mode_sweep", "min_shots", 2, "button_from", 2, "lists_targets", true, "close_burst", true, "start_option", 2), Sweep);
             mode(source, "Grenade", Def("grenade", "tip_args", new[] { "next" }, "fixed_shots", 1, "ap", "CostAttack", "suppresses", false), Whole);
             mode(source, "Triple", Def("triple", "tip_args", new[] { "next", "burst_recoil_pct" }, "class_note_key", "nightrun.tip.class_mode_triple", "min_shots", 3, "button_from", 3, "fixed_shots", 3, "class_recoil", true, "part_calibrates", true), AtAim);
             mode(source, "Band", Def("band", "tip_args", new[] { "next", "burst_recoil_pct", "band_shots" }, "class_note_key", "nightrun.tip.class_mode_band", "panel_note_key", "nightrun.tip.panel_band", "button_from", 2, "ground", true), Band);

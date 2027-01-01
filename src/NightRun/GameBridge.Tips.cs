@@ -270,7 +270,7 @@ namespace NightRun
 
         internal static string GunDamageText(WeaponSpec gun, RulesConfig cfg)
         {
-            if (gun.Grenade) return DamageCalc.Of(gun.Damage).Pct(gun.DamagePctOf(cfg)).Ceil().ToString();
+            if (gun.Grenade) return DamageCalc.GrenadeCentre(cfg, gun).ToString();
             return gun.Shotgun ? Weapons.PelletDamageOf(cfg, gun) + "×" + gun.Pellets + (gun.ModeNow == FireMode.AllBarrels ? "×" + gun.Barrels : "") : gun.Damage.ToString();
         }
 
@@ -427,19 +427,24 @@ namespace NightRun
 
 
 
-        private static void FittedTip(TipSink b, string id, RulesConfig cfg)
+        private static bool FittedTip(TipSink b, string id, GunPart fx, RulesConfig cfg)
         {
-            if (Abilities.IsWatchSight(id)) return;
+            bool head = false;
             foreach (GunPartDef pd in GunParts.All)
             {
-                if (pd.Id != id) continue;
-                b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
-                TipLine(b, GunPanel.PartLine(pd, cfg));
+                if ((fx & pd.Part) == 0 || pd.Fx.Snipe) continue;
+                if (!head)
+                {
+                    head = true;
+                    b.AddEmptyLine(4);
+                    b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
+                }
+                TipLine(b, GunPanel.PartLine(pd, id, cfg), true);
                 if (pd.NoteKey != null) TipNote(b, Loc.T(pd.NoteKey));
-                string range = GunPanel.PartRangeLine(pd);
+                string range = GunPanel.PartRangeLine(pd, id);
                 if (range != null) TipLine(b, range);
             }
+            return head;
         }
 
 
@@ -628,7 +633,8 @@ namespace NightRun
                 }
                 return;
             }
-            FittedTip(b, id, cfg);
+            GunPart fx = PartFxOf(item);
+            bool fitted = FittedTip(b, id, fx, cfg);
             if (id == GunPartId)
             {
                 b.AddEmptyLine(4);
@@ -641,12 +647,15 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.tip.tactical_light_head"));
             }
 
-            else if (Abilities.IsWatchSight(id))
+            else if (Abilities.IsWatchSight(id, fx))
             {
 
-                b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.skill.tip_sight_head"));
-                if (id == GunParts.VariableScopeId)
+                if (!fitted)
+                {
+                    b.AddEmptyLine(4);
+                    b.AddLine(Loc.T("nightrun.skill.tip_sight_head"));
+                }
+                if (GunParts.Fx(fx).Snipe)
                 {
 
                     TipLine(b, Loc.T("nightrun.skill.tip_watch_head", cfg.WatchCost));
@@ -753,6 +762,14 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.tip.festival_head"));
                 TipLine(b, Loc.T("nightrun.battle.cost_ap", cfg.CostOther));
                 TipNote(b, Loc.T("nightrun.tip.festival_home"));
+            }
+            else if (id == "magnifier")
+            {
+
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
+                TipLine(b, Loc.T("nightrun.skill.tip_magnifier", UtilityDefs.Find(id).CoverSearch));
+                StackNote(b, false);
             }
             else if (id == Abilities.FabricId)
             {

@@ -73,7 +73,7 @@ namespace NightRun.Rules
         private bool SpotFree(PlacedPerson pp, Unit u, int layoutUnits)
         {
             Pos p = pp.Pos;
-            if (!Grid.Walkable(p) || p == Entry || (HasExit && p == Exit) || DoorAt(p)) return false;
+            if (!Grid.Walkable(p) || Doorway(p) || DoorAt(p)) return false;
             foreach (Unit o in Units)
             {
                 if (o == u || o.IsAlly) continue;
@@ -120,7 +120,7 @@ namespace NightRun.Rules
                     for (int d = 1; d <= Cfg.ErraticReach; d++)
                     {
                         Pos c = new Pos(u.Pos.X + step.X * d * sign, u.Pos.Y + step.Y * d * sign);
-                        if (!Grid.Walkable(c) || DoorAt(c) || c == Entry || (HasExit && c == Exit) || (Alarm != null && c == Alarm.Cell)) break;
+                        if (!Grid.Walkable(c) || DoorAt(c) || Doorway(c) || (Alarm != null && c == Alarm.Cell)) break;
                         cells.Add(c);
                     }
             }
@@ -153,7 +153,7 @@ namespace NightRun.Rules
             {
                 if (dist[i] < 1) continue;
                 Pos c = Grid.At(i);
-                if (c == Entry || (HasExit && c == Exit)) continue;
+                if (Doorway(c)) continue;
                 cands.Add(i);
             }
             u.Intent = new Intent { Kind = IntentKind.None, Dest = u.Pos };

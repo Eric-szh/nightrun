@@ -112,7 +112,7 @@ namespace NightRun.Rules
             else if (rep != null)
             {
                 rep.HasCalc = true;
-                rep.Switch = switched ? b.Cfg.SweepSwitchPenalty : 0;
+                rep.Switch = b.SwitchCut(w, switched);
                 b.YourHitRows(x.H, ref rep.Calc, hand, ti, w, line.Layers, i, rep.Switch + x.HitCut, x.Planned);
                 ActRow(x, ref rep.Calc);
                 Battle.ModeHitRow(ref rep.Calc, b.ModeDef(x.Pull.Mode), x.HitAdd);
@@ -162,7 +162,7 @@ namespace NightRun.Rules
             Battle b = x.B;
             Pos origin = x.Pull.Origin;
             if (!x.By.IsAlly) return b.EnemyLine(x.By, x.W, x.By.Pos, origin, t, t.Pos, i, x.Planned, x.Spec.Sure);
-            return b.YourLine(x.H, x.Held, x.Pull.Hand, t, i, (switched ? b.Cfg.SweepSwitchPenalty : 0) + x.HitCut, origin, x.Planned, x.Lead);
+            return b.YourLine(x.H, x.Held, x.Pull.Hand, t, i, b.SwitchCut(x.W, switched) + x.HitCut, origin, x.Planned, x.Lead);
         }
 
 
@@ -939,7 +939,7 @@ namespace NightRun.Rules
         private static Blow GunBlow(Shot x, AttackRule r, Unit u, DamageCalc raw, int crit)
         {
             ArmorStrike s = x.Strike;
-            return new Blow(AttackMath.Cut(x.B, r.Guard, u, raw, s, null, AttackMath.NotPellets), WeaponClass.Gun, x.Rounds == AmmoKind.NonLethal, false, 1, false, s, x.W.Suppressed > 0, x.W, new HitSource(x.By, HitFrom.Gun, false, 0), crit);
+            return new Blow(AttackMath.Cut(x.B, r.Guard, u, raw, s, null, AttackMath.NotPellets), WeaponClass.Gun, x.Rounds == AmmoKind.NonLethal, false, 1, x.Hushes(u), s, x.W.Suppressed > 0, x.W, new HitSource(x.By, HitFrom.Gun, false, 0), crit);
         }
 
         private static Blow FoeBlow(Shot x, AttackRule r, Unit u, int dist, int crit, int dmgPct)
@@ -1071,7 +1071,7 @@ namespace NightRun.Rules
             Count(b, r, x.By, victim);
             x.NoteLanded(victim);
             Impact(b, x.Credit, victim, StrayBlow(x, r, victim, RollCrit(b, x.Crit(r, victim), x.By, victim, shotIndex, false), pct, carry));
-            if (r.Anger == AngerWhen.AtOnce) b.OnPlayerAttacked(victim, x.Spec.Seen);
+            if (r.Anger == AngerWhen.AtOnce) b.OnPlayerAttacked(victim, x.Spec.Seen, x.Hushed);
             if (r.Suppress == SuppressBy.HitsOnly) NoteSuppressHit(x, victim);
         }
 
@@ -1087,6 +1087,7 @@ namespace NightRun.Rules
                 bool hit = s.Odds > 0;
                 b.Emit(EventType.Pierced, from.Id, s.U.Id, hit ? 1 : 0, from.Pos, s.U.Pos);
                 if (!hit) continue;
+                if (x.Hushed != null && s.U.Mood == Mood.Unaware) x.Hushed.Add(s.U);
                 StrayLands(b, x, ThroughRule(x.By), s.U, shotIndex, s.DamagePct, carry);
                 from = s.U;
             }
@@ -1190,6 +1191,7 @@ namespace NightRun.Rules
             List<Unit> arced = zap && w.Zap == ZapKind.Baton && (w.Mods & MeleeMod.ArcShock) != 0 ? ArcTargets(b, t) : null;
             b.Emit(EventType.MeleeHit, by.Id, t.Id, 0, by.Pos, t.Pos);
             b.MarkSwing(g.Light, hand);
+            if (w.Has(MeleeFx.Link)) LinkedState.Tie(b, by, t);
             if (w.Has(MeleeFx.Silence)) t.Silenced = true;
             if (p.Sneak) b.Emit(EventType.SneakAttack, by.Id, t.Id, 0, by.Pos, t.Pos);
             int crit = RollCrit(b, critP, by, t, 0, false);

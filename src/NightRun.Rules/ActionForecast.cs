@@ -301,6 +301,7 @@ namespace NightRun.Rules
         private static void WalkIn(Battle b, ActionForecast f, ActionPlan p, int nth)
         {
             BattleAction a = p.Do;
+            if (a.TargetId < 0) { Ram(b, f, a, nth); return; }
             int dmgPct = b.ChargeDamagePct(b.ActorOf(a).Pos, b.Find(a.TargetId).Pos);
             Unit by, t;
             Battle sim = b.WalkedIn(a, out by, out t);
@@ -311,6 +312,20 @@ namespace NightRun.Rules
             AttackSpec s = AttackSpecs.Second(sim, by, p.Hand, t, nth);
             f.Guns.Add(sim.GunCard(s.Hits(sim.Cfg), p.Hand, t, 0));
             Tell(sim, f, s, 2);
+        }
+
+
+        private static void Ram(Battle b, ActionForecast f, BattleAction a, int nth)
+        {
+            int dmgPct = b.ChargeDamagePct(b.ActorOf(a).Pos, a.Cell2), n = 0;
+            Unit by, none;
+            Battle sim = b.WalkedIn(a, out by, out none);
+            if (sim == null || !sim.RamLands(by, a)) return;
+            List<Pos> fall;
+            if (sim.RamTips(a.Cell2) && sim.TipCells(by.Pos, a.Cell2, out fall))
+                foreach (Unit u in sim.TipHits(fall)) Tell(sim, f, AttackSpecs.Shelf(sim, by, u, sim.ToppleAt(a.Cell2)), ++n);
+            WeaponSpec w = sim.WeaponInHand(by, a.Hand);
+            foreach (Unit u in sim.TipHits(sim.RamCone(by.Pos, a.Cell2))) Tell(sim, f, AttackSpecs.RamCrash(sim, by, u, w, dmgPct), ++n);
         }
 
         private static void Tell(Battle b, ActionForecast f, AttackSpec s, int attack)

@@ -245,6 +245,7 @@ namespace NightRun
             _rangeLayer = Ui.Rect(_pan, "range", 0f, 0f, CanvasW, CanvasH);
             _rangeSig = null;
             _squadMarks = Ui.Rect(_pan, "squad_marks", 0f, 0f, CanvasW, CanvasH);
+            BuildLinks(Ui.Rect(_pan, "links", _ox, _oy, CanvasW, CanvasH));
             _objectLayer = Ui.Rect(_pan, "objects", 0f, 0f, CanvasW, CanvasH);
             _topLayer = Ui.Rect(_pan, "top", 0f, 0f, CanvasW, CanvasH);
 
@@ -460,7 +461,7 @@ namespace NightRun
 
 
             _btnMove = IconButton(_permRoot, 0f, RowY(0), iconW, rowH, IconOf("button:move"), WordOf("button:move"), OnMoveButton,
-                () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(Mine(BattleAction.Move(_pendMovePos))).Ap)
+                () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(MoveTo(_pendMovePos)).Ap)
                     : _moveMode ? Loc.T("nightrun.battle.move_mode_tip")
                     : _b.MoveButtonAp > 0 ? Loc.T("nightrun.battle.move_tip", _b.MoveButtonAp, KeyBinds.Name(KeyBinds.Move))
                     : Loc.T("nightrun.battle.move_tip_free", KeyBinds.Name(KeyBinds.Move)));

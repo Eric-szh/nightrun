@@ -108,7 +108,7 @@ namespace NightRun
                 case CardKind.GunSuppress: return Whom(_b.Find(e.TargetId), "nightrun.card.log_suppress", Name(e.UnitId), Battle.SuppressApLoss);
                 case CardKind.GunFlash: return Whom(_b.Find(e.TargetId), "nightrun.card.log_flash", Name(e.UnitId), Battle.FlashApLoss);
                 case CardKind.GunBand: return Loc.T("nightrun.card.log_gun_band", Name(e.UnitId), Obj(e.TargetId), Battle.SuppressApLoss);
-                case CardKind.ShotgunBreach: return Loc.T("nightrun.card.log_breach", Name(e.UnitId));
+                case CardKind.ShotgunBreach: return Loc.T(_b.Find(e.UnitId).IsAlly ? "nightrun.battle.log_ram_smash" : "nightrun.card.log_breach", Name(e.UnitId));
                 case CardKind.CartelPowder:
                     return e.TargetId >= 0 ? Whom(_b.Find(e.TargetId), "nightrun.card.log_powder", Name(e.UnitId), Battle.PowderRounds, _b.PowderDazeHitShown)
                                            : Loc.T("nightrun.card.log_powder_void", Name(e.UnitId));

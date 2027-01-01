@@ -94,11 +94,11 @@ namespace NightRun.Rules
             why = "要一张表";
             if (r == null) return null;
             why = "text 要字表键，或 [字表键, 数…]";
-            AllyText text = r.TryGetValue("text", out v) ? AllyFields.Line(v) : null;
+            AllyText text = r.TryGetValue("text", out v) ? AllyFields.ButtonLine(v) : null;
             if (text == null) return null;
             var c = new DialogChoice(text);
             why = "pays 要字表键，或 [字表键, 数…]";
-            if (r.TryGetValue("pays", out v) && v != null && (c.Pays = AllyFields.Line(v)) == null) return null;
+            if (r.TryGetValue("pays", out v) && v != null && (c.Pays = AllyFields.ButtonLine(v)) == null) return null;
             why = "can 要真假，或选不了的原因（字表键）" + (later ? "，或 Func<Dictionary<string, object>, string>" : "");
             if (r.TryGetValue("can", out v) && v != null && (!later || (c.Ask = v as Func<Row, string>) == null))
             {

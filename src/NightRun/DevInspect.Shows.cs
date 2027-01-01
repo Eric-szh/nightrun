@@ -107,7 +107,7 @@ namespace NightRun
                     string t = GameBridge.DevTooltipText(it);
 
 
-                    if (d.Id != GunParts.VariableScopeId && System.Array.Exists(GunPanel.PartLine(d, cfg).Split('\n'), line => !t.Contains(line)))
+                    if (d.Id != GunParts.VariableScopeId && System.Array.Exists(GunPanel.PartLine(d, d.Id, cfg).Split('\n'), line => !t.Contains(line)))
                         missing.Add(d.Id);
                     string problem = TipProblem(t);
                     if (problem != null) bad.Add(d.Id + problem);

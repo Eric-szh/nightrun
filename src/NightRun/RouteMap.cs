@@ -646,6 +646,7 @@ namespace NightRun
                 DrawNode(root, route, n, cards[n.Id], cfg, kindName, onEnter, reach.Contains(n.Id), HubRow(route));
             MoveCoveredWords(paths, w, h, safeTop);
             NudgeLabels(paths, cards);
+            BandHover(root, paths, cards);
             RaiseCaptainMarks();
             DrawChasers(root, chaseHits, route);
 
@@ -713,6 +714,7 @@ namespace NightRun
             public bool Solid;
             public string Label;
             public Color LabelColor;
+            public AmbushBand Band;
             public Vector2 LabelAt;
             public Rect LabelRect;
             public List<RectTransform> LabelParts;
@@ -780,6 +782,21 @@ namespace NightRun
 
 
 
+        private static void BandHover(RectTransform root, List<Path> paths, Dictionary<int, Rect> cards)
+        {
+            foreach (Path p in paths)
+            {
+                if (p.Label == null || p.Band == AmbushBand.Quiet || UnderCard(p.LabelRect, cards)) continue;
+                string tip = Loc.T(p.Band == AmbushBand.Danger ? "nightrun.route.band_danger_tip" : "nightrun.route.band_stir_tip");
+                Rect r = p.LabelRect;
+                Action<bool> hover = on => ShowTip(on, tip, r, CardTipW);
+                Ui.Box(root, r.x, r.y, r.width, r.height, new Color(0f, 0f, 0f, 0f), true).gameObject.AddComponent<RowHover>().OnHover = hover;
+            }
+        }
+
+
+
+
 
 
         private static Path PathOf(Route route, RouteMapDef m, int i, RulesConfig cfg)
@@ -824,6 +841,7 @@ namespace NightRun
             {
                 AmbushScore sc = RouteNet.Score(route, e.A, e.B, cfg);
                 path.Label = BandText(sc.Band);
+                path.Band = sc.Band;
                 path.LabelColor = BandColor(sc.Band);
                 DevBands.Add(RunSession.NetName(e.A) + "—" + RunSession.NetName(e.B) + " " + path.Label + "（" + (sc.P * 100).ToString("0.#") + "%）");
             }

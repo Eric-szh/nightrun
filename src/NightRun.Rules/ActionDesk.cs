@@ -37,7 +37,7 @@ namespace NightRun.Rules
 
 
 
-        bool WalkTo(Unit u, Pos dest, int maxCells, int skip = -1);
+        bool WalkTo(Unit u, Pos dest, int maxCells, int skip = -1, Pos[] way = null);
 
         void HoldSurvives();
         void WakeDazed(Unit u);
@@ -54,6 +54,7 @@ namespace NightRun.Rules
 
         void RunThrow(ThrowableDef def, Unit thrower, Pos c);
         void TipDown(Unit by, Pos shelf, List<Pos> cells);
+        void RamCrash(Unit by, Pos at, WeaponSpec w, int dmgPct);
         void TakeGateCard(Pos cell);
         void CheckObjective();
 

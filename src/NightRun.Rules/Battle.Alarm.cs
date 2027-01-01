@@ -540,7 +540,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Grid.Count; i++)
             {
                 Pos c = Grid.At(i);
-                if (fromEntry[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || c == Entry || (HasExit && c == Exit)) continue;
+                if (fromEntry[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || Doorway(c)) continue;
                 cands.Add(i);
             }
             cands.Sort((a, b) => fromEntry[b] != fromEntry[a] ? fromEntry[b].CompareTo(fromEntry[a]) : a.CompareTo(b));

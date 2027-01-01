@@ -12,13 +12,15 @@ namespace NightRun
     {
         internal bool Hurt, Crouch, Lean;
 
+        internal bool Lowered;
+
         internal int Dx, Dy;
 
         internal int Low;
 
         internal float Keep;
 
-        internal string Key { get { return (Hurt ? "h" : "") + (Crouch ? "c" + Low : "") + (Lean ? "l" + Dx : ""); } }
+        internal string Key { get { return (Hurt ? "h" : "") + (Crouch ? "c" + Low : "") + (Lean ? "l" + Dx : "") + (Lowered ? "d" : ""); } }
 
 
         internal void Offset(bool side, out int x, out int y)
@@ -53,6 +55,7 @@ namespace NightRun
                     p.Set("low", s.Facing == Facings.Front ? -4 : 0);
                 }
             }
+            if (Lowered) { p.Set("carry", side ? 55 : 1); p.Set("reach", 11); p.Set("low", 2); }
             if (!Lean || aiming) return aim;
             int toward = view.Flip ? -Dx : Dx;
             Add(p, "bob", 2);

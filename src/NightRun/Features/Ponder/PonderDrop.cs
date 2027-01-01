@@ -24,11 +24,17 @@ namespace NightRun
         private void PlanDrop()
         {
             if (_film.Focus != null && _film.Focus.Value > 0f) return;
-            Battle start = _film.Show.Start;
+            Battle start = _film.Opening;
+            var doors = new List<Pos>();
             for (int x = 0; x < start.Grid.W; x++)
                 for (int y = 0; y < start.Grid.H; y++)
-                    if (!start.Grid.Walkable(new Pos(x, y))) _things.Add(new Pos(x, y));
-            foreach (Door d in start.Doors) _things.Add(d.Pos);
+                {
+                    var p = new Pos(x, y);
+                    string look;
+                    Action<RectTransform, float, float> lay;
+                    if (Thing(start, p, out look, out lay)) (start.Doors.Exists(d => d.Pos == p) ? doors : _things).Add(p);
+                }
+            _things.AddRange(doors);
             var there = new List<PonderBody>();
             foreach (List<PonderBody> track in _film.Bodies.Values)
             {
@@ -49,7 +55,8 @@ namespace NightRun
         }
 
 
-        private float ThingAt(Pos p) { int i = _things.IndexOf(p); return i < 0 ? float.NegativeInfinity : _thingsAt + i * DropGap; }
+        private float ThingAt(Pos p) { return _thingsAt + _things.IndexOf(p) * DropGap; }
+
         private float PersonAt(int id) { int i = _people.IndexOf(id); return i < 0 ? float.NegativeInfinity : _peopleAt + i * DropGap; }
 
 

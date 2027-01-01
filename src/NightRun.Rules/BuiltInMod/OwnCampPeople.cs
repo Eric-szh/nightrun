@@ -10,6 +10,7 @@ namespace NightRunBuiltIn
     {
         internal const string Owner = "nightrun.camp_owner", Watch = "nightrun.camp_watch", Parts = "nightrun.camp_parts";
         private static readonly string[] Vendors = { "nightrun.camp_vendor", "nightrun.camp_vendor2" };
+        internal static readonly string[] VendorLooks = { "femaleScav1", "maleScav4" };
         private const string Barter = "nightrun.camp_barter";
         private const int TipFrom = 3;
 
@@ -36,7 +37,7 @@ namespace NightRunBuiltIn
             for (int i = 0; i < Vendors.Length; i++)
             {
                 int no = i;
-                add(Vendors[i], Person("vendor", "vendor" + (i + 1), i == 0 ? "femaleScav1" : "maleScav4", "hello", OwnCamp.Text + "vendor_hello", "trade", Ask(x => Stall(x, no))));
+                add(Vendors[i], Person("vendor", "vendor" + (i + 1), VendorLooks[i], "hello", OwnCamp.Text + "vendor_hello", "trade", Ask(x => Stall(x, no)), "options", Ask(x => OwnCampOrders.Buttons(x, no))));
             }
             add(Barter, Person("barter", "barter", "femaleScav2", "hello", Ask(x => OwnCamp.Text + "barter_hello_" + SwapNames[OwnCamp.Get(x, "camp.swap_for")]), "swap", Ask(Swap)));
         }

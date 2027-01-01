@@ -138,6 +138,34 @@ namespace NightRun.Rules
             ResetCabinet(_r);
             _job.Guard("装备箱掉落", () => { if (_job.CaseRoll != null && _job.CaseRoll()) CaseStep(new Rng(_job.BoxSeed * 0x9E3779B97F4A7C15UL + CaseSalt).Next, false); });
             _job.Guard("炮塔掉落", () => { if (_job.TurretRoll != null && _job.TurretRoll()) TurretStep(new Rng(_job.BoxSeed * 0x9E3779B97F4A7C15UL + TurretSalt).Next, false); });
+            _job.Guard("掩体里的货", () => { foreach (RouteNode n in _r.Nodes) CoverGoods(n, _job.BoxSeed); });
+        }
+
+        private const ulong CoverSalt = 0x436F766572UL;
+
+
+        public void CoverGoods(RouteNode n, ulong seed)
+        {
+            if (n.Kind == RoomKind.Trade) return;
+            List<int> cells = CoverFinds.CoverCells(n.Layout);
+            if (cells.Count == 0) return;
+            var rng = new Rng(seed * 0x9E3779B97F4A7C15UL + CoverSalt + (ulong)n.Id * 0xC2B2AE3D27D4EB4FUL);
+            var finds = new CoverFinds();
+            LootTrip ledger = _trip;
+            try
+            {
+                foreach (int cell in cells)
+                {
+                    int roll = rng.Next(100);
+                    _trip = new LootTrip();
+                    List<BoxItem> got = Loose(LootSource.CoverFind, new LooseAsk { Node = n }, rng);
+                    finds.Cells.Add(cell);
+                    finds.Rolls.Add(roll);
+                    finds.Goods.Add(got);
+                }
+            }
+            finally { _trip = ledger; }
+            n.Cover = finds;
         }
 
 
@@ -198,6 +226,7 @@ namespace NightRun.Rules
             var only = new Route();
             only.Nodes.Add(n);
             ulong s0 = rng.State;
+            CoverGoods(n, s0);
             RoomGoods.Assign(only, tables, rng);
             LootRule rule = LootSources.Of(LootSource.Corridor);
             var condRng = new Rng(rng.State ^ ConditionSalt);
@@ -253,6 +282,11 @@ namespace NightRun.Rules
         {
             switch (s)
             {
+                case LootSource.CoverFind:
+                {
+                    TablePick p = Pick(s, ask.Node, 0);
+                    return p.Table == null ? new List<BoxItem>() : OneOf(LootSources.Of(s), p.Table, LootTier.Common, rng);
+                }
                 case LootSource.Rest: return Items(RestGoods(rng, _c));
                 case LootSource.Consolation: return new List<BoxItem> { OneHot(LootSources.Of(s), Pick(s, null, ask.Gate).Table, rng, _c) };
                 case LootSource.Exit:

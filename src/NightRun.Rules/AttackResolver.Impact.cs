@@ -9,6 +9,31 @@ namespace NightRun.Rules
 
         private TargetResult Impact(Battle b, Unit credit, Unit t, Blow h)
         {
+            int before = t.Hp;
+            TargetResult r = ImpactOne(b, credit, t, h);
+            if (credit != null && !t.IsAlly && r.ToHp > 0) PassLink(b, credit, t, Math.Min(before, r.ToHp));
+            return r;
+        }
+
+
+        private void PassLink(Battle b, Unit credit, Unit t, int lost)
+        {
+            Unit o = LinkedState.Other(b, credit, t);
+            int n = lost * b.Cfg.LinkPct / 100;
+            if (o != null && n > 0)
+            {
+                AttackSpec s = AttackSpecs.LinkPass(b, credit, o, t.Pos, n);
+#if !NR_RELEASE
+                DevTape.Now(s.First.Rule);
+#endif
+                ImpactOne(b, credit, o, SureBlow(b, s, s.First));
+            }
+            LinkedState.Check(b, credit);
+        }
+
+
+        private TargetResult ImpactOne(Battle b, Unit credit, Unit t, Blow h)
+        {
             TargetResult cheat;
             if ((b.CheatGod || b.CheatOneShot) && CheatImpact(b, credit, t, h, out cheat)) return cheat;
             DefenseSheet d = DefenseSheets.Of(b, credit, t);
@@ -386,10 +411,11 @@ namespace NightRun.Rules
         {
             SureHit h = p.Sure;
             bool cuts = p.Rule.Sure.Armor == ArmorUse.Cuts;
-            ArmorStrike strike = cuts ? ArmorDefs.MeleeClassStrike(h.Cls, b.Cfg) : default(ArmorStrike);
+            ArmorStrike strike = h.With != null ? b.StrikeOf(h.With, AmmoKind.Standard) : cuts ? ArmorDefs.MeleeClassStrike(h.Cls, b.Cfg) : default(ArmorStrike);
             if (h.Wear > 0) strike = ArmorStrike.Of(strike.Pierce, strike.Tear + h.Wear, strike.Ap);
-            ArmorCutResult cut = cuts ? AttackMath.Cut(b, p.Rule.Guard, p.Target, DamageCalc.Of(h.Dmg).Pct(s.DmgPct), strike, null, AttackMath.NotPellets) : new ArmorCutResult(h.Dmg, 0, -1);
-            return new Blow(cut, h.Cls, false, false, 1, h.Quiet, strike, false, null, new HitSource(s.By, h.From, h.Area, 0), 100);
+            DamageCalc raw = h.With != null ? h.Raw : DamageCalc.Of(h.Dmg).Pct(s.DmgPct);
+            ArmorCutResult cut = cuts ? AttackMath.Cut(b, p.Rule.Guard, p.Target, raw, strike, null, AttackMath.NotPellets) : new ArmorCutResult(h.Dmg, 0, -1);
+            return new Blow(cut, h.Cls, false, false, 1, h.Quiet, strike, false, h.With, new HitSource(s.By, h.From, h.Area, 0), 100);
         }
 
 

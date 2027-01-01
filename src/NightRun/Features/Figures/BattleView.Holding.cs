@@ -93,14 +93,14 @@ namespace NightRun
             if (DevNoIcon.Contains(itemId)) { ProbeLog.Line("[手里的] " + itemId + " 开发开关：当作拿不到物品图"); return null; }
 #endif
             Sprite icon = null;
-            GameItem item = DirectoryMaster.Item(itemId, false);
-            if (item != null)
+            string about = "没有这件东西";
+            GameBridge.ReadTemp(DirectoryMaster.Item(itemId, false), itemId, item =>
             {
-                try { icon = Looks.ItemIcon(item); }
-                finally { try { item.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + itemId + " 出错：" + e.Message); } }
-            }
+                icon = Looks.ItemIcon(item);
+                about = "「" + item.spriteAtlasPath + "」图名「" + item.spritePath + "」mod 图 " + item.useSpriteFromMod + "，取到精灵 " + (icon != null);
+            });
             Pix src = icon != null && icon.name != "unknownSprite" ? HeldDownscale.SpritePixels(icon) : null;
-            if (src == null) ProbeLog.Line("[手里的] " + itemId + " 拿不到物品图（图集 " + (item == null ? "没有这件东西" : "「" + item.spriteAtlasPath + "」图名「" + item.spritePath + "」mod 图 " + item.useSpriteFromMod + "，取到精灵 " + (icon != null)) + "）");
+            if (src == null) ProbeLog.Line("[手里的] " + itemId + " 拿不到物品图（图集 " + about + "）");
             return src;
         }
 

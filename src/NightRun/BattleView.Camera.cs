@@ -467,9 +467,11 @@ namespace NightRun
             return f.At + (p - f.At) * k + new Vector2(0f, push - f.Down * k);
         }
 
-        private static Rect HeadPut(int id, Rect r)
+        private static Rect HeadPut(int id, Rect r) { return HeadPut(_headFrames[id], r); }
+
+        private static Rect HeadPut(HeadFrame f, Rect r)
         {
-            Vector2 p = HeadPut(_headFrames[id], new Vector2(r.x, r.y));
+            Vector2 p = HeadPut(f, new Vector2(r.x, r.y));
             return new Rect(p.x, p.y, r.width * HeadK, r.height * HeadK);
         }
 

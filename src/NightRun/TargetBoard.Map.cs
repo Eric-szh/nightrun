@@ -65,8 +65,8 @@ namespace NightRun
             int ln = lower.Count;
             for (int k = 0; k < ln; k++)
             {
-                Vector2 f = ln == 3 && upper.Count == 0 ? new[] { new Vector2(0.17f, 0.72f), new Vector2(0.50f, 0.93f), new Vector2(0.83f, 0.72f) }[k]
-                    : new Vector2(left + (right - left) * k / Mathf.Max(1, ln - 1), k % 2 == 0 ? 0.72f : 0.93f);
+                Vector2 f = ln == 3 && upper.Count == 0 ? new[] { new Vector2(0.17f, 0.76f), new Vector2(0.50f, 0.93f), new Vector2(0.83f, 0.76f) }[k]
+                    : new Vector2(left + (right - left) * k / Mathf.Max(1, ln - 1), k % 2 == 0 ? 0.76f : 0.93f);
                 at[lower[k]] = new Vector2(Even(mx + mw * f.x), Even(my + mh * f.y));
             }
             var order = new List<int>(upper);
@@ -289,7 +289,7 @@ namespace NightRun
         private static float FloatH(LocationCard card, int alert, RulesConfig cfg)
         {
             RectTransform host = Ui.Host();
-            if (host == null) return FloatHeadH + 8f + 7f * (Ui.RowH + Ui.RowGap) + 8f;
+            if (host == null) return FloatHeadH + 8f + 8f * (Ui.RowH + Ui.RowGap) + 8f;
             RectTransform scratch = Ui.Rect(host, "float_measure", -6000f, 0f, FloatW, 10f);
             int texts = _devTexts.Count;
             Action tonightTip = _devTonightTip, scoutTip = _devScoutTip;

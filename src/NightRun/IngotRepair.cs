@@ -61,18 +61,41 @@ namespace NightRun
         }
 
 
+
+
+
+        internal static int Spend(GameItem ingot, out int had)
+        {
+            bool perfect = IngotPurityHelper.GetPurity(ingot) == IngotPurityHelper.INGOT_PURITY_PERFECT;
+            had = DragRules.UseOne(ingot);
+            return perfect ? 0 : 1;
+        }
+
+
+        internal static void HowTip(TipSink b)
+        {
+            b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
+            b.AddLine(Loc.T("nightrun.tip.armor_ingot_cost"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
+        }
+
+
         public static bool Repair(GameItem ingot, GameItem target)
         {
             if (!CanRepair(ingot, target)) return false;
             if (!GeneralHelper.IsItemEffectivelyOwned(ingot) || !GeneralHelper.IsItemEffectivelyOwned(target)) return false;
             RulesConfig cfg = RunSession.Config;
             int was = GameBridge.ArmorNow(target, cfg), wasMax = GameBridge.ArmorMax(target, cfg);
-            ArmorHelper.RepairArmorWithLoss(target);
-            ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(target));
-            ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
-            int have = DragRules.UseOne(ingot);
+            int have;
+            int lost = Spend(ingot, out have);
+            if (lost == 0) GameBridge.SetArmorNow(target, wasMax);
+            else
+            {
+                ArmorHelper.RepairArmorWithLoss(target);
+                ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(target));
+                ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
+            }
             ProbeLog.Line("[修护甲板] 金属锭修" + target.identifier + "：耐久 " + was + "/" + wasMax + " → " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg)
-                + "，锭用掉一块（原有 " + have + " 块）" + (RunSession.Active ? "，在休整房" : "，在店里"));
+                + (lost == 0 ? "，完美纯度" : "") + "，锭用掉一块（原有 " + have + " 块）" + (RunSession.Active ? "，在休整房" : "，在店里"));
 
             if (RunSession.Active && GearWindow.ArmorPieceItems().Contains(target)) RunSession.RereadArmorBetweenRooms("休整房里用金属锭修了身上的护甲");
             return true;
@@ -83,8 +106,8 @@ namespace NightRun
         {
             if (b == null || !IsRepairable(item) || !RepairableHere) return;
             if (DragRules.Attach(item)) ProbeLog.Line("[修护甲板] 提示框读到没套回调的 " + item.identifier + "，当场补上");
-            if (NeedsRepair(item)) b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
-            else b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);
+            if (NeedsRepair(item)) HowTip(b);
+            else DragRules.RepairedTip(b);
         }
     }
 }

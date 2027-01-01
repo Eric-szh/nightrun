@@ -16,7 +16,7 @@ namespace NightRun
 
         private static readonly List<KeyValuePair<int, StatusIcon>> _devHead = new List<KeyValuePair<int, StatusIcon>>();
         private static readonly Dictionary<int, string> _devHeadNames = new Dictionary<int, string>();
-        private static readonly List<KeyValuePair<int, Rect>> _statusRects = new List<KeyValuePair<int, Rect>>();
+        private static readonly List<KeyValuePair<HeadFrame, Rect>> _statusRects = new List<KeyValuePair<HeadFrame, Rect>>();
         private static readonly List<Rect> _iconRects = new List<Rect>();
 
 
@@ -36,7 +36,7 @@ namespace NightRun
         private static List<Rect> StatusRectsNow()
         {
             var l = new List<Rect>();
-            foreach (KeyValuePair<int, Rect> r in _statusRects) l.Add(HeadPut(r.Key, r.Value));
+            foreach (KeyValuePair<HeadFrame, Rect> r in _statusRects) l.Add(HeadPut(r.Key, r.Value));
             return l;
         }
 

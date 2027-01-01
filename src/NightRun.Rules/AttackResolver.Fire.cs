@@ -26,6 +26,9 @@ namespace NightRun.Rules
 
             internal bool WasUnaware, Landed, Stuck;
 
+            internal List<Unit> Hushed;
+            internal bool QuietLanded;
+
             internal bool Rolled, RolledDud;
             internal int RolledAt;
 
@@ -111,6 +114,8 @@ namespace NightRun.Rules
             x.CalmBefore = b.AnyoneCalmNear(by.Pos);
 
             if (x.Lead) f.WasUnaware = b.Cfg.Stealth && x.Credit != null && x.T != null && !x.T.Pest && x.T.Mood == Mood.Unaware;
+            if (x.Lead && f.WasUnaware && b.AlertShown && r.Turn == TurnUse.Own && x.W.PartFx.QuietSniper && !b.Grid.Within(by.Pos, x.T.Pos, b.Cfg.QuietSniperRange)) f.Hushed = new List<Unit> { x.Main };
+            x.Hushed = f.Hushed;
             x.Suppresses = r.Suppress != SuppressBy.Never && x.W.CanSingle && b.ModeOf(x.W).Suppresses && x.W.SuppressesOf(b.Cfg) && b.Cfg.SuppressCellsPerLayer > 0;
             x.FixCrits();
             f.Cur = x;
@@ -203,7 +208,7 @@ namespace NightRun.Rules
                 return;
             }
             foreach (KeyValuePair<Unit, int[]> kv in x.PartLost) foreach (BodyPartDef d in BodyParts.All) BodyParts.Apply(b, by, kv.Key, d, kv.Value[(int)d.Part]);
-            foreach (Unit u in x.Angered) b.OnPlayerAttacked(u, x.Spec.Seen);
+            foreach (Unit u in x.Angered) b.OnPlayerAttacked(u, x.Spec.Seen, x.Hushed);
             if (x.HoldsClear) b.AnnounceClear();
 
             x.Held.Loaded += (x.Kept + unfired) * x.Per;
@@ -215,7 +220,12 @@ namespace NightRun.Rules
             SettleSuppress(x);
             if (x.Lead) SpendAim(x);
             GunParts.AfterKills(b, by, x.Held, b.Stats.Kills - x.KillsBefore, x.Rule.Turn == TurnUse.Own, x.Per);
-            b.MakeNoise(x.W.Noise, by.Pos, NoiseKind.Gunshot, x.CalmBefore);
+            if (x.Hushed == null) b.MakeNoise(x.W.Noise, by.Pos, NoiseKind.Gunshot, x.CalmBefore);
+            else
+            {
+                b.QuietGunshot(x.W.Noise, by.Pos, x.CalmBefore);
+                foreach (Unit u in x.Struck) if (x.Hushes(u)) { u.Hurt = true; f.QuietLanded = true; }
+            }
             if (x.W.Suppressed <= 0) b.Flash(by.Pos);
             f.AimedAt.AddRange(x.AimedAt);
             f.Landed |= x.AimedLanded;
@@ -232,7 +242,8 @@ namespace NightRun.Rules
             if (t != null)
             {
                 if (f.WasUnaware && !f.Landed) ((IAttackHost)b).MissedUnaware(t);
-                else b.OnPlayerAttacked(t, f.Spec.Seen);
+                else b.OnPlayerAttacked(t, f.Spec.Seen, f.Hushed);
+                if (f.QuietLanded) b.QuietHit(t);
             }
             if (f.Stuck) YouJam(b, f.By, f.Pull.Held, t, f.Pull.Aim);
         }

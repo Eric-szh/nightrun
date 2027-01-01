@@ -188,9 +188,16 @@ namespace NightRun.Rules
         internal static AttackSpec FoeShove(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeShove, by, t, t.Pos, new SureHit(pain, 0, -1)); }
         internal static AttackSpec FoeLegBash(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.FoeLegBash, by, t, t.Pos, new SureHit(b.Cfg.MercCrippleExtraPain, 0, -1)); }
         internal static AttackSpec Shelf(Battle b, Unit by, Unit t, Topple how) { return Sure(b, AttackRules.Shelf, by, t, t.Pos, new SureHit(how.Pain, how.Stun, -1)); }
+
+        internal static AttackSpec RamCrash(Battle b, Unit by, Unit t, WeaponSpec w, int dmgPct)
+        {
+            return Sure(b, AttackRules.RamCrash, by, t, by.Pos, new SureHit(DamageLine.Melee(b, by, t, w, false, false, dmgPct), w));
+        }
         internal static AttackSpec Popper(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.PopperStun, -1)); }
 
         internal static AttackSpec Cane(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.CaneStun, -1)); }
+
+        internal static AttackSpec LinkPass(Battle b, Unit by, Unit t, Pos from, int dmg) { return Sure(b, AttackRules.LinkPass, by, t, from, new SureHit(dmg, WeaponClass.Blade, HitFrom.Melee, false, 0)); }
         internal static AttackSpec Pour(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Pour, by, t, by.Pos, new SureHit(b.Cfg.AlcoholPourPain, 0, -1)); }
 
         internal static AttackSpec FoeTrap(Battle b, Unit t, Trap trap) { return Sure(b, AttackRules.FoeTrap, null, t, trap.Pos, new SureHit(Battle.FoeTrapPain, 0, -1)); }
@@ -292,7 +299,7 @@ namespace NightRun.Rules
         {
             WeaponSpec w = held.Weapon;
             return new Pull(row, hand, held, t, aim, b.ShotOrigin(by, by.Pos, aim), null, null,
-                b.ShotsNow(by, held, b.ModeDef(mode), held.Loaded), mode, w.FiresGrenade ? b.AimedWith(by, hand) : b.AimedAt(by, hand, t), t != null && b.RangedSneak(by, w, t), 0);
+                b.ShotsNow(by, held, b.ModeDef(mode), held.Loaded, row.Turn == TurnUse.Own ? t : null), mode, w.FiresGrenade ? b.AimedWith(by, hand) : b.AimedAt(by, hand, t), t != null && b.RangedSneak(by, w, t), 0);
         }
     }
 }

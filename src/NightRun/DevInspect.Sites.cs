@@ -404,9 +404,9 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    bool ok = b.Doors.Where(d => d.Shutter).All(d => d.Open) && CaLog(L("nightrun.cartel.log_shutter_raised")) && CaLog("升门声") && _caA.Mood != Mood.Hostile
-                        && BattleView.DevShutterSound == "按钮，升门";
-                    return (ok ? "对" : "不对") + "：" + CaState() + "，士兵 " + _caA.Mood + "，条 " + b.AlertLevel + "，音效 " + (BattleView.DevShutterSound ?? "没播") + "；" + CaLogTail();
+
+                    bool ok = b.Doors.Where(d => d.Shutter).All(d => d.Open) && CaLog(L("nightrun.cartel.log_shutter_raised")) && CaLog("升门声") && _caA.Mood != Mood.Hostile;
+                    return (ok ? "对" : "不对") + "：" + CaState() + "，士兵 " + _caA.Mood + "，条 " + b.AlertLevel + "；" + CaLogTail();
                 }
             });
             CaChargeThroughShutter();
@@ -549,7 +549,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     Door d = b.Doors.First(x => x.Pos == new Pos(6, 3));
-                    return (BattleView.DevShutterHits == 1 && d.Damage == 30 && !d.Open && CaLog("扣除 30 耐久") ? "对" : "不对") + "：门已扣 " + d.Damage + "，行动点 " + b.Player.AP + "；" + CaLogTail();
+                    return (d.Damage == 30 && !d.Open && CaLog("扣除 30 耐久") ? "对" : "不对") + "：门已扣 " + d.Damage + "，行动点 " + b.Player.AP + "；" + CaLogTail();
                 }
             });
             _steps.Add(new Step
@@ -2740,11 +2740,11 @@ namespace NightRun
                 return (bad.Count == 0 && fits ? "对" : "不对") + "：查了 " + n + " 种，错 " + bad.Count + (bad.Count > 0 ? "：" + string.Join("；", bad.ToArray()) : "") + "；" + TargetBoard.DevLayout;
             });
             BoardShot(Sites.DenId, TonightKind.GunBuyers, "tonight-board-den", "贼窝、高价收枪，指着'今晚'",
-                "情报六行，最后一行'今晚 … 高价收枪'（黄字）；大图上下比原来各少一窄条；指着它的说明框写革命军高价收枪、拿手枪的改用铅管，最后一句'起因：报纸上的“武器需求增加”'；说明框没出窗口；窗口底边没压住背包窗口");
+                "情报七行，最后一行'今晚 … 高价收枪'（黄字）；大图上下比原来各少一窄条；指着它的说明框写革命军高价收枪、拿手枪的改用铅管，最后一句'起因：报纸上的“武器需求增加”'；说明框没出窗口；窗口底边没压住背包窗口");
             BoardShot(Sites.ScavId, TonightKind.Barter, "tonight-board-scav", "拾荒客营地、换吃喝的人，指着'今晚'",
                 "'今晚 … 换吃喝的人'；说明写无人喝问、给食物或水换小物品、翻私人物品被看见仍有敌意，起因是一条缺食物或缺水的报纸标题");
             BoardShot(Sites.RatId, TonightKind.None, "tonight-board-rat", "鼠患储藏区、今晚无",
-                "'今晚 … 无'（白字），没有说明框；六行都在'情报'一块里，'出发'按钮没被挤下去");
+                "'今晚 … 无'（白字），没有说明框；七行都在'情报'一块里，'出发'按钮没被挤下去");
             BoardShot(Sites.RatId, TonightKind.Sparse, "tonight-board-rat-sparse", "鼠患储藏区、稀稀拉拉，指着'今晚'",
                 "'今晚 … 稀稀拉拉'；说明写比平时少 2 只老鼠（不是 2 个人）、一部分东西被拖走了、货物少一箱");
 

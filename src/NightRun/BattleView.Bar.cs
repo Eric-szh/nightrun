@@ -401,9 +401,9 @@ namespace NightRun
             if (_b == null || _b.IsOver || _playing) return;
             if (_pendMove)
             {
-                Pos q = _pendMovePos;
+                BattleAction move = MoveTo(_pendMovePos);
                 ClearPending();
-                Do(BattleAction.Move(q), OrEndTurn(Loc.T("nightrun.battle.move_fail")));
+                Do(move, OrEndTurn(Loc.T("nightrun.battle.move_fail")));
                 return;
             }
             bool on = !_moveMode;
@@ -768,9 +768,9 @@ namespace NightRun
         }
 
 
-        private static string MoveFail(Pos p)
+        private static string MoveFail(Pos p, Pos[] way = null)
         {
-            BattleAction a = Mine(BattleAction.Move(p));
+            BattleAction a = way != null ? Mine(BattleAction.Move(p, way)) : MoveTo(p);
             ActionQuote q = PlayScreen.Asked.Quote(a);
             return q.Allowed || q.OutOfReach ? MoveRangeFail() : RefusedText(a, true);
         }
@@ -784,28 +784,31 @@ namespace NightRun
         }
 
 
-        private static void PickMove(Pos p)
+        private static void PickMove(Pos p, Pos[] way = null)
         {
-            string fail = MoveFail(p);
-            if (_pendMove && _pendMovePos == p)
+            string fail = MoveFail(p, way);
+            if (way == null && _pendMove && _pendMovePos == p)
             {
+                BattleAction move = MoveTo(p);
                 ClearPending();
-                Do(BattleAction.Move(p), fail);
+                Do(move, fail);
                 return;
             }
             bool mode = _moveMode;
             ClearPending();
             _moveMode = mode;
-            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.Move(p)));
+            BattleAction step = Mine(BattleAction.Move(p, way));
+            ActionQuote q = PlayScreen.Asked.Quote(step);
             if (!q.Allowed)
             {
-                NoApIfRefused(BattleAction.Move(p));
+                NoApIfRefused(step);
                 _hint = fail;
                 Refresh(false);
                 return;
             }
             _pendMove = true;
             _pendMovePos = p;
+            _pendWay = way;
             _hint = Loc.T("nightrun.battle.move_picked", q.Ap);
             Refresh(false);
         }

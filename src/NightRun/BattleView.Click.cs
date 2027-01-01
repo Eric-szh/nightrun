@@ -391,6 +391,7 @@ namespace NightRun
         internal static void OnCellClick(int x, int y, bool right = false)
         {
             if (_b == null || _b.IsOver || _playing) return;
+            if (_swallowClick) { _swallowClick = false; return; }
             SettleZoom();
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));
 
@@ -558,7 +559,7 @@ namespace NightRun
 
 
                 string moveWhy;
-                bool canMove = p != _b.Player.Pos && CanDo(BattleAction.Move(p), out moveWhy);
+                bool canMove = p != _b.Player.Pos && CanDo(MoveTo(p), out moveWhy);
                 Pos to = p;
                 bool card = _b.GateCardAt(p);
                 var own = new MenuRows();
@@ -569,7 +570,7 @@ namespace NightRun
                         Refresh(false);
                     });
                 if (card) own.Add(Loc.T(_b.CaptainCardRoom ? "nightrun.security.menu_take_card" : "nightrun.gate.menu_take_card"), () => Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey())));
-                else if (canMove) own.Add(Loc.T("nightrun.battle.btn_move"), () => { ClearPending(); Do(BattleAction.Move(to), MoveFail(to)); });
+                else if (canMove) own.Add(Loc.T("nightrun.battle.btn_move"), () => { BattleAction move = MoveTo(to); string fail = MoveFail(to); ClearPending(); Do(move, fail); });
                 ThingMenu(p, own, Loc.TN("nightrun.battle.menu_bleeding", lying.BleedOutLeft, Name(lying.Id), lying.BleedOutLeft), true);
                 return;
             }
@@ -577,7 +578,7 @@ namespace NightRun
             if (CartelClick(p)) return;
             foreach (Container c in _b.Containers)
             {
-                if (c.Pos != p) continue;
+                if (c != _b.ContainerAt(p)) continue;
 
 
                 if (LootWindow.IsOpen && LootWindow.Box == c.Id) { LootWindow.Focus(); return; }
@@ -587,7 +588,7 @@ namespace NightRun
                     if (box.CardLocked && !_b.MyHasGateCard) { _hint = Loc.T("nightrun.security.prize_locked"); Refresh(false); return; }
 
                     Do(BattleAction.Search(box.Id), box.Emptied ? Loc.T(box.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
-                        : Loc.T(box.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
+                        : Loc.T(box.Remains ? "nightrun.remains.search_fail" : box.Cover ? "nightrun.battle.cover_search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
                 };
                 if (StillLocked(box)) { ClickLocked(box, p, search); return; }
                 var own = new MenuRows();
@@ -653,7 +654,12 @@ namespace NightRun
             }
 
             MenuPicks(who);
-            if (!FastNow && AskStrike() != null) { Refresh(false); return; }
+            StrikeAsk ask = FastNow ? null : AskStrike();
+            if (ask != null)
+            {
+                if (PlanAttack(who).Way != AttackWay.Melee) { Refresh(false); return; }
+                StrikeOnPlay(ask);
+            }
             ClearPending();
             Attack(who);
         }

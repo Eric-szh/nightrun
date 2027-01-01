@@ -64,6 +64,8 @@ namespace NightRun.Rules
 
         public bool ListsTargets;
 
+        public bool CloseBurst;
+
         public bool Default;
 
         public int StartOption = -1;
@@ -121,6 +123,7 @@ namespace NightRun.Rules
             F("lists_targets", "命中牌子上列出每发打谁", "The hit card lists who each shot goes to", GunFields.Bool, (d, v) => d.ListsTargets = (bool)v),
             Opt("camera", "点第一下切到哪种镜头：" + StrikeCameras.Zh + "。不写：一颗颗打的是 shoulder；点地上的、霰弹枪、榴弹一律不切", "Camera after the first click: " + StrikeCameras.En + ". Default: shoulder for guns firing single bullets; modes aimed at the ground, shotguns and grenades never switch",
                 (d, v, at) => { string why = StrikeCameras.Read(v, c => d.Camera = c); if (why != null) Say(d.Id, at + "：" + why + "，不收"); }),
+            Ours("close_burst", "装着 F18 枪托时，近处多打几发", "Fires extra rounds up close with the close_burst part", GunFields.Bool, (d, v) => d.CloseBurst = (bool)v),
             Ours("default", "切不到别的档时用它", "Fallback mode", GunFields.Bool, (d, v) => d.Default = (bool)v),
             Ours("start_option", "设置里新枪默认档的第几项", "Index in the starting mode setting", GunFields.Int(0, 99), (d, v) => d.StartOption = (int)v));
 

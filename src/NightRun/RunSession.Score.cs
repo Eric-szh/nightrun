@@ -26,6 +26,8 @@ namespace NightRun
             internal readonly Dictionary<GameItem, long> SentGoods = new Dictionary<GameItem, long>();
             internal long SentOwn;
 
+            internal readonly Dictionary<GameItem, long> ArmorPrice = new Dictionary<GameItem, long>();
+
             internal long Cash;
             internal readonly BattleStats Stats = new BattleStats();
 
@@ -59,6 +61,12 @@ namespace NightRun
             internal void Found(GameItem it, long worth)
             {
                 Goods += worth;
+                Counted(it, worth);
+            }
+
+
+            internal void Counted(GameItem it, long worth)
+            {
                 Count++;
                 if (Best == null || worth > BestWorth) { Best = it; BestWorth = worth; }
             }
@@ -72,6 +80,7 @@ namespace NightRun
             foreach (GameItem it in Aftermath.Carried(true, true))
             {
                 score.Start += GameBridge.Worth(it);
+                if (ArmorDefs.FullValue(it.identifier) > 0) score.ArmorPrice[it] = GameBridge.Worth(it, 1);
                 int key;
                 if (GameBridge.AmmoKeyOf(it, out key))
                 {
@@ -110,6 +119,12 @@ namespace NightRun
                 foreach (GameItem m in MachinesWithMe(out _))
                     if (!lose.Contains(m) && seen.Add(m)) w.Found(m, GameBridge.Worth(m) + GameBridge.Kids(m, "数带着的值多少").Where(seen.Add).Sum(GameBridge.Worth));
 
+            Dictionary<GameItem, long> sent = _trip.Score.SentGoods;
+            var inside = new HashSet<GameItem>(sent.Keys.SelectMany(k => GameBridge.Kids(k, "数送回店的值多少")));
+            foreach (KeyValuePair<GameItem, long> kv in sent)
+                if (!inside.Contains(kv.Key) && seen.Add(kv.Key))
+                    w.Counted(kv.Key, kv.Value + GameBridge.Kids(kv.Key, "数送回店的值多少").Where(k => sent.ContainsKey(k) && seen.Add(k)).Sum(k => sent[k]));
+
             foreach (IGrouping<int, HandOption> g in LoadedGuns().Where(o => !lose.Contains(o.Item)).GroupBy(o => AmmoKeys.Key(o.Held.Weapon.Caliber, o.Held.Rounds)))
                 w.Own += GameBridge.RefundItems(_carried, g.Key, g.Select(o => o.Held.Loaded), AmmoPerOf(g.Key)) * AmmoPriceOf(g.Key);
             return w;
@@ -143,7 +158,7 @@ namespace NightRun
             var goods = new Dictionary<GameItem, long>();
             long own = 0;
             foreach (GameItem x in new[] { item }.Concat(GameBridge.Kids(item, "数送回店的值多少")))
-                if (_loot.NotMine(x)) goods[x] = GameBridge.Worth(x); else own += GameBridge.Worth(x);
+                if (_loot.NotMine(x) || _trip.Machines.ContainsKey(item)) goods[x] = GameBridge.Worth(x); else own += GameBridge.Worth(x);
             return kind =>
             {
                 if (kind != HomeKind.Origin && kind != HomeKind.Store && kind != HomeKind.Crate) return;
@@ -171,6 +186,7 @@ namespace NightRun
             return new TripGain(new GainFacts
             {
                 Start = s.Start, Goods = body.Goods, Own = body.Own, SentGoods = s.SentGoods.Values.Sum(), SentOwn = s.SentOwn,
+                Wear = s.ArmorPrice.Sum(a => Math.Max(0, a.Value - GameBridge.Worth(a.Key, 1)) * Math.Max(1, a.Key.unitCount)),
                 Lost = _end.LostWorth, Fee = _trip.FeePaid, Bounty = bounty, Cash = s.Cash,
             });
         }

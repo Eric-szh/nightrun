@@ -83,6 +83,7 @@ namespace NightRun
                     RatsGone = n.Routed,
                     Placement = n.Placement,
                     NoBoxes = BoxLoot.NoBoxesNow(n),
+                    CoverLoot = preview || n.Cover == null ? null : n.Cover.Enter(UtilityDefs.CoverSearch(lo.Passives)),
                     CardDept = n.Layout.GateDoor ? (n.Layout.GateCaptain != null ? KeyCards.PassDept : KeyCards.AnyDept) : KeyCards.DeptOfTheme(n.Theme),
                     MercZone = MercZones.OfTheme(n.Theme),
                     GateCarrier = n.Layout.GateCarrier,
@@ -450,6 +451,7 @@ namespace NightRun
                     case OpenStep.Build:
                         Step("建对局");
                         _rooms.Fight(v, new Battle(e.Setup, Cfg, e.RoomSeed));
+                        if (n.Cover != null) n.Cover.Fill(n, _battle);
                         return true;
                     case OpenStep.Mask:
                         Step("建好对局");

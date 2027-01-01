@@ -398,7 +398,7 @@ namespace NightRun.Rules
 
         private AimRing RingOf(ShotLine L, int chance)
         {
-            var o = new AimRing { TargetId = L.Target.Id, Chance = chance, CoverCut = L.CoverCut, FromX = L.OX, FromY = L.OY, Crouch = L.Geo.Crouch, Occ = L.Geo.Occ };
+            var o = new AimRing { TargetId = L.Target.Id, Chance = chance, CoverCut = L.CoverCut, FromX = L.OX, FromY = L.OY, Crouch = L.Geo.Crouch, Occ = L.Geo.Occ, Of = this, Line = L };
             double ring;
             RingAt(L, out ring, out o.Side, out o.Up);
             BodyCenter(L.At, out o.X, out o.Y);
@@ -432,6 +432,35 @@ namespace NightRun.Rules
         }
 
 
+
+
+        public List<Pos> RouteOf(BattleAction a)
+        {
+            Unit u = ActorOf(a);
+            int steps;
+            return PathFrom(u, a.Cell, MoveCellsOf(u), out steps, a.Way);
+        }
+
+
+
+
+
+        public Pos[] DrawWay(Unit u, Pos[] way, Pos to)
+        {
+            if (to == u.Pos) return new Pos[0];
+            int back = Array.IndexOf(way, to);
+            var drawn = new List<Pos>(way);
+            if (back >= 0) drawn.RemoveRange(back + 1, drawn.Count - back - 1);
+            else
+            {
+                Pos end = way.Length > 0 ? way[way.Length - 1] : u.Pos;
+                int[] parent = new int[Grid.Count];
+                int[] dist = Grid.Flood(end, q => _occupied(q) || q == u.Pos || drawn.Contains(q), MoveCellsOf(u) - way.Length, parent);
+                if (dist[Grid.Index(to)] <= 0) return way;
+                drawn.AddRange(Grid.WayBack(parent, end, to));
+            }
+            return drawn.ToArray();
+        }
 
 
         public WalkPreview PreviewWalk(Pos dest, int gunHand) { return PreviewWalk(BattleAction.Move(dest), gunHand); }

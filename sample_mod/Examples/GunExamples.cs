@@ -26,7 +26,7 @@ namespace YourMod
         }
         // [/gun_ammo_item]
 
-        private static void Tags(GameItem item, GameItem ammo, GameItem magazine)
+        private static void Tags(GameItem item, GameItem ammo, GameItem magazine, GameItem part)
         {
             // [gun_class_rifle]
             item.ModifyTag("nightrun.gun_class", t => t.Enable().SetString("rifle"));    // 步枪 | Rifle
@@ -56,6 +56,10 @@ namespace YourMod
             // [gun_mag_capacity]
             magazine.ModifyTag("nightrun.mag_capacity", t => t.Enable().SetInt(30));     // 装 30 发 | Holds 30 rounds
             // [/gun_mag_capacity]
+
+            // [gun_part_fx]
+            part.ModifyTag("nightrun.part_fx", t => t.Enable().SetString("keep_aim,step_on_kill"));   // 两条都有 | Both effects
+            // [/gun_part_fx]
         }
 
         // ---------------------------------------------------------------- 登记 | Registering

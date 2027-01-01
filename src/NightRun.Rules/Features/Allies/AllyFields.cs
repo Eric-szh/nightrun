@@ -156,7 +156,12 @@ namespace NightRun.Rules
             return l != null ? l.ToArray() : v as object[];
         }
 
-        internal static AllyText Line(object v)
+        internal static AllyText Line(object v) { return Line(v, false); }
+
+
+        internal static AllyText ButtonLine(object v) { return Line(v, true); }
+
+        private static AllyText Line(object v, bool items)
         {
             var a = Many(v);
             string key = IsText(a != null && a.Length > 0 ? a[0] : v) as string;
@@ -165,6 +170,8 @@ namespace NightRun.Rules
             for (int i = 0; i < args.Length; i++)
             {
                 int? n = ModRegistry.Whole(a[i + 1]);
+                var item = items ? ItemArg.Of(a[i + 1]) : null;
+                if (item != null) { args[i] = item; continue; }
                 if (n == null) return null;
                 args[i] = n.Value;
             }

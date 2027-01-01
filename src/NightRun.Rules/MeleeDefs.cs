@@ -22,6 +22,7 @@ namespace NightRun.Rules
         Waylay = 256,
         Silence = 512,
         Ram = 1024,
+        Link = 4096,
         Brittle = 2048,
     }
 
@@ -55,6 +56,7 @@ namespace NightRun.Rules
             new MeleeFxDef { Fx = MeleeFx.Silence, Tag = "nightrun.melee_silence", NameKey = "nightrun.fx.silence", Name = "喊不出声" },
             new MeleeFxDef { Fx = MeleeFx.Ram, Tag = null, NameKey = "nightrun.tip.melee_fx_ram", Name = "冲撞" },
             new MeleeFxDef { Fx = MeleeFx.Brittle, Tag = "nightrun.melee_brittle", NameKey = "nightrun.tip.melee_fx_brittle", Name = "易碎" },
+            new MeleeFxDef { Fx = MeleeFx.Link, Tag = "nightrun.melee_link", NameKey = "nightrun.tip.melee_fx_link", Name = "连理" },
         };
 
 
@@ -227,7 +229,7 @@ namespace NightRun.Rules
             }
 
             SignatureKnifeDef knife = d == null ? SignatureGuns.Knife(m.Id) : null;
-            if (knife != null) { fx |= knife.Fx; if (m.AuthorDamage <= 0) dmg = knife.Damage; }
+            if (knife != null) { fx |= knife.Fx; if (m.AuthorDamage <= 0 && knife.Damage > 0) dmg = knife.Damage; }
             WeaponSpec w = Make(m.Id, cls, fx, dmg, price, m.Condition, c);
             if (knife != null) w.Style = knife.Style;
             MeleeMods.ApplyAll(w, m.Mods, c);

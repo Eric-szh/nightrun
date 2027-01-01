@@ -301,7 +301,7 @@ namespace NightRun
             t.OneHandMark = gun.IsTag(GunOneHandTag);
             t.RevolverMark = gun.IsTag(GunRevolverTag);
             if (gun.IsTag(GunBarrelsTag)) t.BarrelMark = Tag(gun, GunBarrelsTag);
-            t.PistolGrip = HasChild(gun, GunParts.PistolGripId);
+            t.PistolGrip = (FittedFx(gun) & GunPart.PistolGrip) != 0;
 
             try { GridShape s = gun.shape; if (s != null) t.BareLength = Math.Max(s.width, s.height); } catch (Exception) { }
             int cal = CaliberOf(gun);
@@ -324,18 +324,26 @@ namespace NightRun
             foreach (GameItem child in gun.FindAllChildItems())
             {
                 if (child == null || !child.IsTag("WEAPON_MOD_TAG") || !child.IsTag("MOD_MAGAZINE_TAG")) continue;
-                var m = new MagInfo { Id = child.identifier, Tag = Tag(child, Magazines.CapacityTag), FirepowerPct = Tag(child, "GUN_FIREPOWER_TAG") };
-                if (Magazines.VanillaRounds(m.Id) > 0) return m;
-                try { m.Text = child.shortDescription; } catch (Exception) { }
-                if (string.IsNullOrEmpty(m.Text))
-                {
-                    try { m.Text = GameText.OrDefault("Item", "item_" + m.Id + "_desc", ""); } catch (Exception) { }
-                }
-                if (_calLogged.Add("mag|" + m.Id))
-                    ProbeLog.Line("[装备] 别的 mod 的弹匣 " + m.Id + "：标记 " + m.Tag + "，火力加成 " + m.FirepowerPct + "%，说明\"" + m.Text + "\"，说明里读出 " + Magazines.ReadText(m.Text) + " 发（-1 是读不出）");
-                return m;
+                return MagInfoOf(child);
             }
             return null;
+        }
+
+
+        internal static MagInfo MagInfoOf(GameItem mag)
+        {
+            var m = new MagInfo { Id = mag.identifier, Tag = Tag(mag, Magazines.CapacityTag), FirepowerPct = Tag(mag, "GUN_FIREPOWER_TAG") };
+            if (Magazines.VanillaRounds(m.Id) > 0) return m;
+            try { m.Text = mag.shortDescription; }
+            catch (Exception e) { if (_calLogged.Add("magtext|" + m.Id)) ProbeLog.Line("!! [装备] 读弹匣 " + m.Id + " 的说明出错：" + e.GetType().Name + ": " + e.Message); }
+            if (string.IsNullOrEmpty(m.Text))
+            {
+                try { m.Text = GameText.OrDefault("Item", "item_" + m.Id + "_desc", ""); }
+                catch (Exception e) { if (_calLogged.Add("magloc|" + m.Id)) ProbeLog.Line("!! [装备] 查弹匣 " + m.Id + " 的说明字出错：" + e.GetType().Name + ": " + e.Message); }
+            }
+            if (_calLogged.Add("mag|" + m.Id))
+                ProbeLog.Line("[装备] 别的 mod 的弹匣 " + m.Id + "：标记 " + m.Tag + "，火力加成 " + m.FirepowerPct + "%，说明\"" + m.Text + "\"，说明里读出 " + Magazines.ReadText(m.Text) + " 发（-1 是读不出）");
+            return m;
         }
 
 
@@ -349,23 +357,25 @@ namespace NightRun
 
 
 
-        internal static WeaponSpec GunSpec(GameItem item, RulesConfig cfg, List<GameItem> carried = null, bool noMag = false)
+        internal static WeaponSpec GunSpec(GameItem item, RulesConfig cfg, List<GameItem> carried = null, bool noMag = false, bool noGrip = false)
         {
             if (!IsGunItem(item)) return null;
             bool gl = HasChild(item, Abilities.UnderGlId);
             int[] s = NightStats(item, cfg);
             GunTraits traits = TraitsOf(item, cfg, carried);
             if (noMag) traits.Mag = null;
+            if (noGrip) traits.PistolGrip = false;
             WeaponSpec w = Weapons.Gun(item.identifier, CaliberOf(item),
                 s[GunMods.Fp], s[GunMods.Acc], s[GunMods.Rec], s[GunMods.Rel], s[GunMods.Ergo], cfg, Tag(item, "GUN_SIZE_TAG"), ExternalMods(item), Tag(item, "GUN_SUPPRESSED_TAG"),
                 traits);
-            w.No = item.GetUniqueID();
+            int no = item.GetUniqueID();
+            w.No = no == ItemDraft.FakeId ? 0 : no;
             w.TacticalLight = HasTacticalLight(item);
-            w.Parts = GunParts.Of(id => HasChild(item, id));
+            w.Parts = FittedFx(item);
             w.RedDot = HasWatchSight(item);
             w.GripGel = HasChild(item, Abilities.GripGelId);
             w.NightOwl = HasChild(item, Abilities.NightOwlId);
-            w.LaserOnGun = HasChild(item, Abilities.LaserId);
+            w.LaserOnGun = (w.Parts & GunPart.Capture) != 0;
             w.LaserPointer = HasChild(item, Abilities.LaserToyId);
             w.UnderGL = gl;
             FillCare(w, item);
@@ -408,7 +418,7 @@ namespace NightRun
         }
 
 
-        private static readonly string[] StatNames = { "FIREPOWER", "ACCURACY", "RECOIL", "RELIABILITY", "ERGONOMICS", "STYLE" };
+        internal static readonly string[] StatNames = { "FIREPOWER", "ACCURACY", "RECOIL", "RELIABILITY", "ERGONOMICS", "STYLE" };
 
 
 
@@ -478,7 +488,7 @@ namespace NightRun
             _freshBase[id] = null;
             ProbeLog.Try("新造基础值 " + id, () =>
             {
-                GameItem g = DirectoryMaster.Create<GameItem>(id);
+                GameItem g = ItemDraft.Create(id);
                 if (g == null) return;
                 try
                 {

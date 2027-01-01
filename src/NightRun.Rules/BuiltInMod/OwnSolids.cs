@@ -40,16 +40,14 @@ namespace NightRunBuiltIn
             Box("nr_upbox_sec_ammo", box, At(9, 3, 30, 26), null, 60);
             Box("nr_upbox_ser_vault", box, At(9, 1, 30, 26), null, 60);
             Box("nr_upbox_med_vault", box, At(8, 5, 32, 25), null, 30, At(8, 0, 32, 5));
-            foreach (string up in new[] { "o", "s", "w" })
-            {
-                int top = up == "o" ? 0 : 16;
+            foreach (string up in new[] { "o", "s" })
                 foreach (string side in new[] { "00", "01", "10", "11" })
                 {
-                    Shelf("nr_shelf_" + up + "f" + side, At(1, 40, 46, 24), At(1, top, 46, 40 - top));
-                    Shelf("nr_shelf_" + up + "w" + side, At(1, 18, 46, 24), At(1, 17, 46, 1));
-                    Shelf("nr_shelf_" + up + "s" + side, At(1, 63, 46, 1), At(1, top, 46, 63 - top));
+                    Shelf("nr_shelf_" + up + "f" + side, At(1, 24, 46, 72), At(1, 0, 46, 24), At(1, 10, 46, 1));
+                    int lid = up == "s" ? 22 : 0;
+                    Shelf("nr_shelf_" + up + "w" + side, At(1, 24, 46, 72), At(1, lid, 46, 24 - lid), At(1, 23, 46, 1));
+                    Shelf("nr_shelf_" + up + "s" + side, At(1, 95, 46, 1), At(1, 48, 46, 48), At(1, 65, 46, 1));
                 }
-            }
             _solid(source, "nr_camp_oil_drum", OwnCamp.R("shape", "round", "front", new[] { 15, 4, 17, 29 }, "top", new[] { 12, 0, 23, 9 }, "wide", 64, "deep", 64));
             _solid(source, "nr_camp_barrel_fire", OwnCamp.R("shape", "round", "front", new[] { 14, 16, 18, 24 }, "rise", new[] { 15, 0, 17, 14 }, "wide", 64, "deep", 64));
             _solid(source, "nr_camp_water_barrel", OwnCamp.R("shape", "round", "front", new[] { 13, 10, 19, 27 }, "top", new[] { 11, 0, 25, 9 }, "wide", 66, "deep", 66));
@@ -80,6 +78,6 @@ namespace NightRunBuiltIn
         }
 
 
-        private static void Shelf(string picture, int[] front, int[] top) { _solid(_source, picture, OwnCamp.R("front", front, "top", top, "side", At(1, 17, 46, 1), "high", 100, "wide", 100, "deep", 100)); }
+        private static void Shelf(string picture, int[] front, int[] top, int[] side) { _solid(_source, picture, OwnCamp.R("front", front, "top", top, "side", side, "high", 200, "wide", 100, "deep", 100)); }
     }
 }

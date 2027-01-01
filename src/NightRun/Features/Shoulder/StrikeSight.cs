@@ -48,20 +48,35 @@ namespace NightRun
 
 
 
-        internal Texture2D Fill(Vector2 mid, float r, AimRing ring, Vector2 foot, float one, bool covered, StrikeSight whole, out bool any, out Rect box)
+        internal Texture2D Fill(Vector2 mid, float r, AimRing ring, Vector2 foot, float one, bool covered, StrikeSight whole, out bool any, out bool behind, out Rect box)
         {
             int n = Mathf.CeilToInt(r * K) * 2 + 2, x0 = Mathf.RoundToInt(mid.x * K + _w / 2f) - n / 2, y0 = Mathf.RoundToInt(mid.y * K + High / 2f) - n / 2;
             bool[] body = Room(ref _body, n * n), all = Room(ref _all, n * n), cover = Room(ref _cover, n * n);
             Array.Clear(body, 0, n * n); Array.Clear(all, 0, n * n); Array.Clear(cover, 0, n * n);
             int first = -1; float near = float.MaxValue, half = n / 2f, wide = r * K * r * K;
+            behind = false;
+            Func<double, Func<double, bool>> fronts = ring.Fronts();
+            if (fronts != null)
+                for (int x = 0; x < n; x += 2)
+                {
+                    Func<double, bool> column = fronts(Upright(x0 + x + 1f, 0f, foot, one).x);
+                    for (int y = 0; y < n; y += 2)
+                    {
+                        float dx = x + 1f - half, dy = y + 1f - half;
+                        if (dx * dx + dy * dy >= wide || !column(Upright(0f, y0 + y + 1f, foot, one).y)) continue;
+                        for (int i = 0; i < 4; i++) if (x + i % 2 < n && y + i / 2 < n) cover[(y + i / 2) * n + x + i % 2] = true;
+                    }
+                }
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
             {
                 float dx = x + 0.5f - half, dy = y + 0.5f - half, d = dx * dx + dy * dy;
                 if (d >= wide) continue;
                 SightKind k = Get(x0 + x, y0 + y);
-                cover[y * n + x] = covered && k == SightKind.Cover;
+                if (covered && k == SightKind.Cover) cover[y * n + x] = true;
                 if (k != SightKind.Body) continue;
-                if (ring.Stops(((x0 + x + 0.5f - _w / 2f) / K - foot.x) / one, ((y0 + y + 0.5f - High / 2f) / K - foot.y) / one)) { cover[y * n + x] = true; continue; }
+                if (cover[y * n + x]) { behind = true; continue; }
+                Vector2 at = Upright(x0 + x + 0.5f, y0 + y + 0.5f, foot, one);
+                if (ring.Stops(at.x, at.y)) { cover[y * n + x] = true; continue; }
                 all[y * n + x] = true;
                 if (d < near) { near = d; first = y * n + x; }
             }
@@ -95,6 +110,9 @@ namespace NightRun
             box = new Rect((x0 - _w / 2f) / K, (y0 - High / 2f) / K, n / K, n / K);
             return t;
         }
+
+
+        private Vector2 Upright(float x, float y, Vector2 foot, float one) { return new Vector2(((x - _w / 2f) / K - foot.x) / one, ((y - High / 2f) / K - foot.y) / one); }
 
         private bool Rim(int x, int y)
         {

@@ -400,7 +400,13 @@ namespace NightRun.Rules
 
         internal bool PryCrashes(Unit by, Unit t, out Pos dest, out Unit bumped)
         {
-            var d = new Pos(Math.Sign(t.Pos.X - by.Pos.X), Math.Sign(t.Pos.Y - by.Pos.Y));
+            return PushCrashes(t, new Pos(t.Pos.X - by.Pos.X, t.Pos.Y - by.Pos.Y), out dest, out bumped);
+        }
+
+
+        private bool PushCrashes(Unit t, Pos dir, out Pos dest, out Unit bumped)
+        {
+            var d = new Pos(Math.Sign(dir.X), Math.Sign(dir.Y));
             dest = new Pos(t.Pos.X + d.X, t.Pos.Y + d.Y);
             return ShiftStep(t, t.Pos, dest, false, out bumped) != ShiftStop.None;
         }

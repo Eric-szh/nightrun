@@ -12,9 +12,6 @@ namespace NightRun
     {
         public const string ScrapId = SiteLoot.ScrapId;
         public const int HpPerScrap = 20;
-
-        public const int LostPerMend = 1;
-
         private static bool InShop { get { return !RunSession.Active && !RunSession.Fighting; } }
 
 
@@ -103,11 +100,12 @@ namespace NightRun
         private static bool MendArmor(GameItem ingot, GameItem part)
         {
             string was = DurText(part);
-            DragRules.UseOne(ingot);
-            TurretItem.SetTag(part, TurretItem.LostTag, MyArm.Level(part, TurretItem.LostTag) + LostPerMend);
+            int had;
+            int lost = IngotRepair.Spend(ingot, out had);
+            TurretItem.SetTag(part, TurretItem.LostTag, MyArm.Level(part, TurretItem.LostTag) + lost);
             TurretItem.SetTag(part, TurretItem.DurTag, -1);
             MachineSound.Ratchet();
-            ProbeLog.Line("[炮塔] 金属锭修 " + part.identifier + "：耐久 " + was + " → " + DurText(part));
+            ProbeLog.Line("[炮塔] 金属锭修 " + part.identifier + "：耐久 " + was + " → " + DurText(part) + (lost == 0 ? "，完美纯度" : ""));
             return true;
         }
 
@@ -120,10 +118,14 @@ namespace NightRun
             if (!InShop || (!body && !IsArmor(item))) return;
             DragRules.Attach(item);
 
-            GameBridge.TipLine(b, body ? Loc.T("nightrun.turret.repair_scrap", HpPerScrap) : Loc.T("nightrun.turret.repair_armor", LostPerMend), true);
-            b.AddLine(Loc.T(!body ? "nightrun.tip.armor_ingot_hint" : TurretItem.HpOf(item) == 0 ? "nightrun.turret.repair_broken" : "nightrun.turret.repair_hint"),
-                color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
-            if (body ? !Hurt(item) : !Worn(item)) b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);
+            if (body)
+            {
+                GameBridge.TipLine(b, Loc.T("nightrun.turret.repair_scrap", HpPerScrap), true);
+                b.AddLine(Loc.T(TurretItem.HpOf(item) == 0 ? "nightrun.turret.repair_broken" : "nightrun.turret.repair_hint"),
+                    color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
+            }
+            else IngotRepair.HowTip(b);
+            if (body ? !Hurt(item) : !Worn(item)) DragRules.RepairedTip(b);
         }
     }
 }

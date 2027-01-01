@@ -64,13 +64,17 @@ namespace NightRun
             _alertPv = default(Battle.AlertPreview);
             if (_b.IsOver || _playing) return;
             if (_pendMove) Marker(_pendMovePos, "nr_icon_move", 0.30f);
+            DevRoute = null;
+            Pos routeTo;
+            if (RouteShown(out routeTo)) DrawRoute(routeTo);
+            if (_drag != null && _dragged) { if (_drag.Length > 0) DrawMovePreview(routeTo); return; }
 
             if (FanOn()) { _badgeRect = null; DrawFanAim(p); return; }
 
             if ((_throwKind != null || _laserPick) && DrawLureAim()) { _badgeRect = null; return; }
 
             Pos spot;
-            if (!PartCardUp() && HoverMoveSpot(out spot) && (_pendMove || ThingsAt(spot).Count == 0)) { DrawMovePreview(spot); return; }
+            if (HoverLanding(out spot)) { DrawMovePreview(spot); return; }
 
             string hover = HoverInfo();
             DevHoverBoxRect = null;
@@ -502,12 +506,13 @@ namespace NightRun
         private static void DrawMovePreview(Pos dest)
         {
 
-            WalkPreview w = PlayScreen.Asked.PreviewWalk(dest, GunHand());
+            BattleAction move = MoveTo(dest);
+            WalkPreview w = PlayScreen.Asked.PreviewWalk(move, GunHand());
             if (!w.Quote.Allowed) return;
             _alertPv = w.Alert;
             int gun = w.Gun;
 
-            Shown.Open("drop", Mine(BattleAction.Move(dest)), gun >= 0 ? gun : MeleeHand());
+            Shown.Open("drop", move, gun >= 0 ? gun : MeleeHand());
             Shown.Put(ShownItem.Cells, w.Arrives ? 1 : 0, "", "arrive");
 
             var hit = new List<Func<string>>();
@@ -602,7 +607,7 @@ namespace NightRun
             DevMovePreviewText = string.Join(" / ", dev.ToArray());
 
             var keep = KeepScene();
-            KeepLine(keep, _b.Player.Pos, dest, WHovered);
+            foreach (Pos c in PlayScreen.Asked.RouteOf(move)) Keep(keep, c, WHovered);
             Keep(keep, new Pos(dest.X, dest.Y - 1), WScene);
             InfoBox(dest, lines, keep);
         }
@@ -807,10 +812,21 @@ namespace NightRun
             Grid g = _b.Grid;
             for (int gy = 0; gy < g.H; gy++)
                 for (int gx = 0; gx < g.W; gx++)
-                    if (g.Get(new Pos(gx, gy)) == Terrain.HalfCover) Keep(keep, new Pos(gx, gy), WScene);
+                {
+                    Pos c = new Pos(gx, gy);
+                    DroppedCrate crate;
+                    if (_b.IsShelf(c)) Keep(keep, new Pos(c.X, c.Y - 1), WScene);
+                    if (g.Get(c) == Terrain.HalfCover || _b.IsShelf(c) || _b.GateCardAt(c) || DroppedCrateAt(c, out crate)) Keep(keep, c, WScene);
+                }
+
+            foreach (Trap t in _b.Traps) Keep(keep, t.Pos, WScene);
+            foreach (Trap t in _b.FoeTraps) Keep(keep, t.Pos, WScene);
+            foreach (PoolsState.Pool p in PoolsState.All(_b))
+                if (p.Kind.Form != GroundForm.Patch) foreach (Pos c in p.Cells) Keep(keep, c, WScene);
             foreach (Hole h in _b.Holes) if (h.Pending) Keep(keep, h.Pos, WPath);
             Keep(keep, _b.Entry, WScene);
             if (_b.HasExit) Keep(keep, _b.Exit, WScene);
+            if (_b.HasBackDoor) Keep(keep, _b.BackDoor, WScene);
             return keep;
         }
 

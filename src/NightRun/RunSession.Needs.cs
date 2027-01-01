@@ -24,7 +24,6 @@ namespace NightRun
 
 
 
-
         internal static bool DenSeen()
         {
             if (DevDenSeen.HasValue) return DevDenSeen.Value;
@@ -34,7 +33,7 @@ namespace NightRun
         }
 
 
-        private static bool NeedsOn(LocationCard card) { return card != null && Rules.Needs.OnAt(card.Tier, DenSeen(), Cfg); }
+        internal static bool NeedsOn(LocationCard card) { return card != null && Rules.Needs.OnAt(card.Tier, DenSeen(), Cfg); }
 
 
 
@@ -93,8 +92,11 @@ namespace NightRun
             else CompatDiet.Forget();
             _state.SetPassives(_state.Passives, Cfg);
 
-            if (card != null && card.Tier >= Cfg.NeedsFromTier && !DevInspect.Running)
+            if (card != null && card.Tier >= Cfg.NeedsFromTier && !DevInspect.Running && !DenSeen())
+            {
                 ProbeLog.Try("记下去过贼窝", () => ModHelper.SetModDataInt(NightRunMod.Id, DenSeenKey, 1));
+                Toast.Info(Loc.T("nightrun.run.needs_from_now"));
+            }
             _trip.BoardNeedsNote = "";
             _luckEnded = false;
             ProbeLog.Line("[饱食] " + (card != null ? card.Name + " 档 " + card.Tier : "?") + "：" + (on ? "启用，饱食 " + _state.Needs.Fed + "，水分 " + _state.Needs.Water + (ateBefore ? "（含出门前吃喝的）" : "") + (_state.Needs.Sick ? "，肠胃不适" : "") + (_state.Needs.Poisoned ? "，中毒" : "") : "不启用" + (ateBefore ? "（出门前吃喝的作废）" : "")));

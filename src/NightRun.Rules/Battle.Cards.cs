@@ -1451,7 +1451,7 @@ namespace NightRun.Rules
                 {
                     Pos at = FleeStep(u);
                     EnemyMoveToward(u, at, CardMove(u, c));
-                    if (!u.Down && !IsOver && !WaylayCutNow(u) && (u.Pos == Entry || (HasExit && u.Pos == Exit))) Escape(u);
+                    if (!u.Down && !IsOver && !WaylayCutNow(u) && Doorway(u.Pos)) Escape(u);
                     break;
                 }
                 case IntentKind.Truce:

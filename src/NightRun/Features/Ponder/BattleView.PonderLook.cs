@@ -48,9 +48,8 @@ namespace NightRun
         {
             using (new PonderScope(b, cell, ox, oy))
             {
-                _objectLayer = Ui.Rect(ground, "doors", 0f, 0f, 0f, 0f);
+                _objectLayer = Ui.Rect(ground, "objects", 0f, 0f, 0f, 0f);
                 _topLayer = _objectLayer;
-                foreach (Door d in b.Doors) DrawDoor(d, d.Pos.X, d.Pos.Y, ox + d.Pos.X * cell, oy + d.Pos.Y * cell);
                 _tintLayer = Ui.Rect(ground, "tints", 0f, 0f, 0f, 0f);
                 _rangeLayer = Ui.Rect(ground, "range", 0f, 0f, 0f, 0f);
                 _tagLayer = Ui.Rect(over, "tags", 0f, 0f, 0f, 0f);
@@ -85,12 +84,12 @@ namespace NightRun
         }
 
 
-        internal static void PonderDoor(RectTransform layer, Battle b, Door d, float cell)
+        internal static void PonderDoor(RectTransform layer, Battle b, Door d, float px, float py, float cell)
         {
             using (new PonderScope(b, cell, 0f, 0f))
             {
                 _objectLayer = _topLayer = layer;
-                DrawDoor(d, d.Pos.X, d.Pos.Y, d.Pos.X * cell, d.Pos.Y * cell);
+                DrawDoor(d, d.Pos.X, d.Pos.Y, px, py);
             }
         }
 
@@ -233,6 +232,7 @@ namespace NightRun
             private readonly int _wasHoverX, _wasHoverY, _wasTarget, _wasPend;
             private readonly bool _wasPendMove, _wasAll, _wasPlaying;
             private readonly Pos _wasPendMovePos;
+            private readonly Pos[] _wasPendWay;
             private readonly int _wasHand;
             private readonly bool _wasForPonder;
             private readonly Rect? _wasBadge, _wasHover, _wasInfo;
@@ -260,7 +260,7 @@ namespace NightRun
                 _wasTint = _tintLayer; _wasRange = _rangeLayer; _wasTag = _tagLayer; _wasAim = _aimLayer; _wasBox = _boxLayer; _wasMenu = _menuLayer;
                 _wasOutline = _rangeOutline; _wasRangeSig = _rangeSig; _wasOutlineSig = _rangeOutlineSig; _wasNext = _nextKey;
                 _wasHoverX = _hoverX; _wasHoverY = _hoverY; _wasTarget = _targetId; _wasPend = _pendTargetId;
-                _wasPendMove = _pendMove; _wasPendMovePos = _pendMovePos; _wasAll = _showAllIntents; _wasPlaying = _playing;
+                _wasPendMove = _pendMove; _wasPendMovePos = _pendMovePos; _wasPendWay = _pendWay; _pendWay = null; _wasAll = _showAllIntents; _wasPlaying = _playing;
                 _wasMenuBox = _menu; _wasMenuRect = _menuRect; _wasTags = HoverTags; _wasAlert = _alertPv;
                 _wasHand = _hand; _wasForPonder = _forPonder; _wasBadge = _badgeRect; _wasHover = DevHoverBoxRect; _wasInfo = _infoRect; _wasObject = _objectLayer; _wasTop = _topLayer;
                 _hand = b.Player.Hands[PonderMoves.GunHand] != null ? PonderMoves.GunHand : 1 - PonderMoves.GunHand;
@@ -290,7 +290,7 @@ namespace NightRun
                 _tintLayer = _wasTint; _rangeLayer = _wasRange; _tagLayer = _wasTag; _aimLayer = _wasAim; _boxLayer = _wasBox; _menuLayer = _wasMenu;
                 _rangeOutline = _wasOutline; _rangeSig = _wasRangeSig; _rangeOutlineSig = _wasOutlineSig; _nextKey = null;
                 _hoverX = _wasHoverX; _hoverY = _wasHoverY; _targetId = _wasTarget; _pendTargetId = _wasPend;
-                _pendMove = _wasPendMove; _pendMovePos = _wasPendMovePos; _showAllIntents = _wasAll; _playing = _wasPlaying;
+                _pendMove = _wasPendMove; _pendMovePos = _wasPendMovePos; _pendWay = _wasPendWay; _showAllIntents = _wasAll; _playing = _wasPlaying;
                 _menu = _wasMenuBox; _menuRect = _wasMenuRect; HoverTags = _wasTags; _alertPv = _wasAlert;
             }
         }

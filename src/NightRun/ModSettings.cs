@@ -50,6 +50,9 @@ namespace NightRun
         private const string CarryBayKey = "carry_storage_bay";
         private const string SkipRevealKey = "skip_reveal";
 
+        private const string NoFakesKey = "no_fakes";
+        private static ConfigEntry<bool> _noFakes;
+
         private const string GunPanelKey = "gun_panel_open";
         private static ConfigEntry<bool> _gunPanel;
 
@@ -82,7 +85,7 @@ namespace NightRun
             get
             {
                 string text;
-                try { text = _caliberOverride == null ? "" : (_caliberOverride.Value ?? ""); }
+                try { text = CaliberOverrideText; }
                 catch (Exception) { return CaliberOverrides.Empty; }
                 if (text == _caliberOverrideText) return _caliberOverrideParsed;
                 _caliberOverrideText = text;
@@ -92,6 +95,9 @@ namespace NightRun
                 return _caliberOverrideParsed;
             }
         }
+
+
+        public static string CaliberOverrideText { get { return _caliberOverride == null ? "" : (_caliberOverride.Value ?? ""); } }
 
         private const string MusicKey = "night_music";
         private const string MusicOverRadioKey = "music_over_radio";
@@ -204,6 +210,9 @@ namespace NightRun
                 catch (Exception) { return false; }
             }
         }
+
+
+        public static bool NoFakes { get { return _noFakes != null && _noFakes.Value; } }
 
 
         public static bool CarryStorageBay
@@ -433,6 +442,7 @@ namespace NightRun
 
             _anyExtract = cfg.Define(AnyExtractKey, false, Rules.Section, () => Loc.T("nightrun.modcfg.any_extract"), () => Loc.T("nightrun.modcfg.any_extract_tip"));
             _carryBay = cfg.Define(CarryBayKey, false, Rules.Section, () => Loc.T("nightrun.modcfg.carry_bay"), () => Loc.T("nightrun.modcfg.carry_bay_tip"));
+            _noFakes = cfg.Define(NoFakesKey, false, Rules.Section, () => Loc.T("nightrun.modcfg.no_fakes"), () => Loc.T("nightrun.modcfg.no_fakes_tip"));
             _groundLoss = cfg.Define(GroundLossKey, new RulesConfig().GroundLossPct, Rules.Section, () => Loc.T("nightrun.modcfg.ground_loss"), null, null, () => Loc.T("nightrun.modcfg.ground_loss_tip"));
             _repGain = cfg.Define(RepGainKey, new RulesConfig().RepTripGainMax, Rules.Section, () => Loc.T("nightrun.modcfg.rep_gain"), null, null, () => Loc.T("nightrun.modcfg.rep_gain_tip"));
             _repLoss = cfg.Define(RepLossKey, -new RulesConfig().RepTripMax, Rules.Section, () => Loc.T("nightrun.modcfg.rep_loss"), null, null, () => Loc.T("nightrun.modcfg.rep_loss_tip"));
@@ -465,6 +475,7 @@ namespace NightRun
             _resetGear.OnChanged += OnResetGear;
             _ownPrizes.OnChanged += OnOwnPrizes;
             _ownGuns.OnChanged += OnOwnGuns;
+            _caliberOverride.OnChanged += text => ModApi.RulesSettingsChanged();
             RunSession.Config.OwnGuns = OwnGuns;
             _skipReveal.OnChanged += OnSkipReveal;
             _startBurst.OnChanged += OnStartBurst;
@@ -476,7 +487,7 @@ namespace NightRun
             ProbeLog.Line("[模组设置] 登记了 " + cfg.Entries.Count + " 项：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
                 + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，越肩镜头 " + _shoulder.Value + "，快速镜头视角 " + _quickView.Value + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，磁带播放时仍放 " + (_musicOverRadio.Value ? "开" : "关") +"，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
                 + "，默认连发 " + (_startBurst.Value ? "开" : "关") + "，常开明细 " + (_pinDetail.Value ? "开" : "关") + "，夜行时常开明细 " + (_pinDetailNight.Value ? "开" : "关")
-                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，默认打开枪械属性 " + (_gunPanel.Value ? "开" : "关") + "，自动结束回合 " + (_autoEnd.Value ? "开" : "关") + "，双击空格结束回合 " + (_doubleSpace.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
+                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，真假一眼可辨 " + (NoFakes ? "开" : "关") + "，默认打开枪械属性 " + (_gunPanel.Value ? "开" : "关") + "，自动结束回合 " + (_autoEnd.Value ? "开" : "关") + "，双击空格结束回合 " + (_doubleSpace.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
         }
 
 
@@ -525,6 +536,7 @@ namespace NightRun
             RunSession.Config.OwnGuns = on;
             ProbeLog.Line("[模组设置] 我们的枪 改成 " + (on ? "开" : "关"));
             ProbeLog.Try("枪械订单", () => ModItems.RegisterGunOrders(on));
+            ModApi.RulesSettingsChanged();
             ProbeLog.Flush();
         }
 

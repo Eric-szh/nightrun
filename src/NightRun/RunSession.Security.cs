@@ -51,6 +51,7 @@ namespace NightRun
 
         private static void PlanPrizeBox(RouteNode cn, int gate)
         {
+            if (_route != null && cn != null && cn.Cover == null) Loots.CoverGoods(cn, Placements.Mix(_route.Seed, 0x434F564552UL));
             if (_route == null || cn == null || cn.Layout == null || cn.Layout.GateCaptain == null || cn.Boxes != null) return;
             Cfg.OwnPrizes = ModSettings.OwnPrizes;
             ulong x = Placements.Mix(_route.Seed, 0x5052495A45424F58UL);

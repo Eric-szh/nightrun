@@ -262,6 +262,8 @@ namespace NightRun.Rules
 
         public int[] NoBoxes;
 
+        public CoverFinds Cover;
+
 
         public int TonightExtra, TonightFewer, TonightToGun, TonightToPipe, TonightReturners;
 

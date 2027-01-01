@@ -12,7 +12,7 @@ namespace NightRun.Rules
     public static class Abilities
     {
 
-        public static readonly string[] WatchSights = { "rds", "rds_makeshift", GunParts.VariableScopeId };
+        public static readonly string[] WatchSights = { "rds", "rds_makeshift" };
 
 
         public static readonly string[] CounterWeapons = { "combat_knife", "combat_machete" };
@@ -211,7 +211,8 @@ namespace NightRun.Rules
 
         public const int UtilitySlots = 2;
 
-        public static bool IsWatchSight(string id) { return Has(WatchSights, id); }
+
+        public static bool IsWatchSight(string id, GunPart fx) { return Has(WatchSights, id) || GunParts.Fx(fx).Watch; }
         public static bool IsCounterWeapon(string id) { return Has(CounterWeapons, id); }
 
         public static bool IsUtility(string id, bool piercingAmmo = false) { return UtilityDefs.Find(id, piercingAmmo) != null; }
@@ -248,7 +249,9 @@ namespace NightRun.Rules
 
         Mag762 = 32768,
 
-        Turret = 65536 }
+        Turret = 65536,
+
+        Magnifier = 131072 }
 
 
 

@@ -16,6 +16,9 @@ namespace NightRun.Rules
         public static DamageCalc Of(int points) { return new DamageCalc { Num = Math.Max(0, points), Den = 1 }; }
 
 
+        public static int GrenadeCentre(RulesConfig c, WeaponSpec w) { return Of(w.Damage).Pct(w.DamagePctOf(c)).Ceil(); }
+
+
         public DamageCalc Mul(long n, long d)
         {
             if (d <= 0) d = 1;

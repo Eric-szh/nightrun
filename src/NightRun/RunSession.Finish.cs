@@ -378,6 +378,7 @@ namespace NightRun
             if (!down || gain.Haul > 0) MoneyRow(result, "nightrun.run.sum_haul", gain.Haul);
             if (down && _trip.Insured) result.Row(Loc.T("nightrun.run.sum_carried"), Loc.T("nightrun.run.sum_intact"), Ui.Good);
             else if (down) result.Row(Loc.T("nightrun.run.sum_carried"), gain.Lost > 0 ? Loc.T("nightrun.run.sum_carried_lost_v", end.LostGear, Ui.Signed(-gain.Lost)) : Loc.T("nightrun.run.sum_carried_lost", end.LostGear), Ui.Bad);
+            if (gain.Wear > 0) MoneyRow(result, "nightrun.run.sum_wear", -gain.Wear);
             if (gain.Used > 0) MoneyRow(result, "nightrun.run.sum_used", -gain.Used);
             if (gain.Fee > 0) MoneyRow(result, "nightrun.run.sum_fee", -gain.Fee);
             if (gain.Bounty > 0) MoneyRow(result, "nightrun.run.sum_bounty", gain.Bounty);
@@ -403,7 +404,8 @@ namespace NightRun
             foreach (WeaponTally t in score.Downed) if (top == null || t.N > top.N) top = t;
             if (top != null) result.Row(Loc.T("nightrun.run.sum_top_weapon"), Loc.T("nightrun.run.sum_top_weapon_v", top.Name, top.N), Ui.White);
 
-            if (!down && _loot.Count > 0) result.Note(Loc.T("nightrun.run.sum_bring_note"), Ui.Dim);
+
+            if (!down && _loot.Count > 0) result.Note(Loc.T(_trip.Machines.Count > 0 && MachinesWithMe(out _).Count > 0 ? "nightrun.run.sum_bring_note_machine" : "nightrun.run.sum_bring_note"), Ui.Dim);
             return result;
         }
 

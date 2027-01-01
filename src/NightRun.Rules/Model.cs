@@ -1079,6 +1079,17 @@ namespace NightRun.Rules
         }
 
 
+        public static int Declared(MagInfo mag, out MagSource src)
+        {
+            int n = VanillaRounds(mag.Id);
+            if (n > 0) { src = MagSource.Vanilla; return n; }
+            if (mag.Tag >= MinRounds && mag.Tag <= MaxRounds) { src = MagSource.Tag; return mag.Tag; }
+            n = ReadText(mag.Text);
+            src = n > 0 ? MagSource.Text : MagSource.Formula;
+            return n > 0 ? n : 0;
+        }
+
+
 
 
         public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
@@ -1096,11 +1107,8 @@ namespace NightRun.Rules
         public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool oneHandSmg, bool mg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
         {
             if (mag == null) { src = MagSource.Bare; return Bare(c, gunId, caliber, smg, shotgun, firepower); }
-            int n = VanillaRounds(mag.Id);
-            if (n > 0) { src = MagSource.Vanilla; return n; }
-            if (mag.Tag >= MinRounds && mag.Tag <= MaxRounds) { src = MagSource.Tag; return mag.Tag; }
-            n = ReadText(mag.Text);
-            if (n > 0) { src = MagSource.Text; return n; }
+            int n = Declared(mag, out src);
+            if (n > 0) return n;
             n = shotgun ? -1 : Nearest(caliber, caliber == 762 ? mg : smg && !oneHandSmg, mag.FirepowerPct);
             if (n > 0) { src = MagSource.Nearest; return n; }
             src = MagSource.Formula;
@@ -2632,6 +2640,9 @@ namespace NightRun.Rules
 
         public bool Absent;
 
+        public bool Cover;
+        public int At;
+
         public Container Clone() { return (Container)MemberwiseClone(); }
     }
 
@@ -2706,6 +2717,8 @@ namespace NightRun.Rules
 
     public struct BattleAction
     {
+
+        public Pos[] Way;
         public ActionType Type;
 
 
@@ -2716,6 +2729,8 @@ namespace NightRun.Rules
         public Pos Cell2;
         public int TargetId;
         public int Hand;
+
+        public int Picked;
         public ItemKind Item;
         public HeldItem Held;
 
@@ -2768,8 +2783,11 @@ namespace NightRun.Rules
         public static BattleAction OpenGift(int near) { return new BattleAction { Type = ActionType.OpenGift, Amount = near }; }
         public static BattleAction TakeApart(int containerId, int part) { return new BattleAction { Type = ActionType.TakeApart, TargetId = containerId, Amount = part }; }
         public static BattleAction PryBox(int containerId) { return new BattleAction { Type = ActionType.PryBox, TargetId = containerId }; }
-        public static BattleAction Move(Pos dest) { return new BattleAction { Type = ActionType.Move, Cell = dest }; }
+
+        public static BattleAction Move(Pos dest, Pos[] way = null) { return new BattleAction { Type = ActionType.Move, Cell = dest, Way = way }; }
         public static BattleAction Charge(int hand, int targetId, Pos dest) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = targetId, Cell = dest }; }
+
+        public static BattleAction Ram(int hand, Pos stand, Pos at) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = -1, Cell = stand, Cell2 = at }; }
         public static BattleAction Shoot(int hand, int targetId) { return new BattleAction { Type = ActionType.Shoot, Hand = hand, TargetId = targetId }; }
 
         public static BattleAction ShootAt(int hand, Pos cell) { return new BattleAction { Type = ActionType.ShootAt, Hand = hand, Cell = cell }; }
@@ -3183,7 +3201,9 @@ namespace NightRun.Rules
 
         ArmorMended,
 
-        Feared, FearWorn
+        Feared, FearWorn,
+
+        Linked
     }
 
 
@@ -3203,6 +3223,7 @@ namespace NightRun.Rules
         public const int Author = 13;
         public const int Gift = 14;
         public const int Bash = 12;
+        public const int Sniper = 15;
         public const int Mate = 11;
     }
 
@@ -3941,6 +3962,8 @@ namespace NightRun.Rules
         public Pos RemainsAt;
 
         public int[] NoBoxes;
+
+        public int[] CoverLoot;
         public Loadout Loadout;
         public RoomObjective Objective = RoomObjective.Clear;
 

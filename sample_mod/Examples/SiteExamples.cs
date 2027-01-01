@@ -648,6 +648,15 @@ namespace YourMod
         private static void CountRoom(Row ctx) { Do(ctx, "job_step", new Row { { "id", "yourmod.clear_rooms" } }); }
         // [/site_job]
 
+        // [camp_order]
+        private static void RegisterOrders()
+        {
+            var add = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_camp_order");
+            if (add == null) return;   // 长夜太旧 | The Long Night is too old
+            add("yourmod.soap", new Row { { "source", "yourmod" }, { "class", "daily" }, { "item", "yourmod_soap" }, { "markup", 40 } });
+        }
+        // [/camp_order]
+
         private static Row Do(Row ctx, string act, Row args) { return ((Func<Row, Row>)ctx[act])(args); }
     }
 }

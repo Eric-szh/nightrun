@@ -103,7 +103,7 @@ namespace NightRun.Rules
             {
                 if (!mem.TippedShelves.Contains(Grid.Index(s))) { still.Add(s); continue; }
                 if (g == null) g = Grid.Copy();
-                g.Set(s, Terrain.HalfCover);
+                g.Set(s, Terrain.Floor);
                 TippedShelves.Add(s);
             }
             if (g != null) Grid = g;
@@ -117,7 +117,6 @@ namespace NightRun.Rules
             foreach (Pos s in TippedShelves) m.TippedShelves.Add(Grid.Index(s));
             if (Grid.Broken.Length == 0) return;
             m.BrokenCover.UnionWith(Grid.Broken);
-            m.TippedShelves.ExceptWith(Grid.Broken);
         }
 
 
@@ -133,7 +132,7 @@ namespace NightRun.Rules
         private void BreakCover(Pos c)
         {
             this.SetTerrain(c, Terrain.Floor);
-            TippedShelves.Remove(c);
+            CoverGone(c);
             int i = Grid.Index(c);
             if (Array.IndexOf(Grid.Broken, i) >= 0) return;
             var next = new int[Grid.Broken.Length + 1];
@@ -160,7 +159,7 @@ namespace NightRun.Rules
             Shelves = standing ?? new List<Pos>();
             TippedShelves = tipped ?? new List<Pos>();
             Grid g = null;
-            foreach (Pos s in TippedShelves) if (Grid.Get(s) != Terrain.HalfCover) { if (g == null) g = Grid.Copy(); g.Set(s, Terrain.HalfCover); }
+            foreach (Pos s in TippedShelves) if (Grid.Get(s) == Terrain.FullCover) { if (g == null) g = Grid.Copy(); g.Set(s, Terrain.Floor); }
             foreach (Pos s in Shelves) if (Grid.Get(s) != Terrain.FullCover) { if (g == null) g = Grid.Copy(); g.Set(s, Terrain.FullCover); }
             if (g != null) Grid = g;
             int[] was = Grid.Broken;
@@ -170,9 +169,9 @@ namespace NightRun.Rules
         }
 
 
-        internal void ShelfDown(Pos c)
+        internal void ShelfGone(Pos c)
         {
-            this.SetTerrain(c, Terrain.HalfCover);
+            this.SetTerrain(c, Terrain.Floor);
             Shelves.Remove(c);
             TippedShelves.Add(c);
         }

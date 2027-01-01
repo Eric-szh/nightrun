@@ -191,6 +191,8 @@ namespace NightRun
             Grid g = _b.Grid;
             if (!g.InBounds(from) || !g.InBounds(to)) return null;
             if (steps == 1) return g.Distance(from, to) == 1 ? new List<Pos> { from, to } : null;
+            List<Pos> drawn = DrawnWalk(moverId, from, to, steps);
+            if (drawn != null) return drawn;
             Func<Pos, bool> blocked = q =>
             {
                 if (q == to) return false;

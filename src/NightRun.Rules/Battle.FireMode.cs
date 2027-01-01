@@ -128,7 +128,7 @@ namespace NightRun.Rules
         }
 
 
-        public int ShotsNow(Unit by, HeldItem g, FireModeDef d, int loaded)
+        public int ShotsNow(Unit by, HeldItem g, FireModeDef d, int loaded, Unit t = null)
         {
             WeaponSpec w = g.Weapon;
 
@@ -138,6 +138,7 @@ namespace NightRun.Rules
             {
                 int more = StatLines.Add(Stat.Shots, new StatAsk(this, Ways.None, by, null) { W = w, Hand = Array.IndexOf(by.Hands, g), Mode = d.Id, Loaded = loaded, Per = per });
                 if (more != 0) want = Math.Max(1, Math.Min(GunFields.MaxShots, want + more));
+                want += GunParts.CloseBurst(this, by, w, d, t);
             }
             return Math.Min(want, Math.Max(1, loaded / per));
         }

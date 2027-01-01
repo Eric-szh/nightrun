@@ -264,7 +264,7 @@ namespace NightRun
             { "nightrun.skill.volley_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina, ShownItem.Rule, ShownItem.Rule } },
             { "nightrun.skill.volley_tip_plain", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina, ShownItem.Rule } },
             { "nightrun.skill.twin_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina } },
-            { "nightrun.skill.cqb_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina, ShownItem.Rule, ShownItem.Rule, ShownItem.Rule } },
+            { "nightrun.skill.cqb_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina, ShownItem.Rule, ShownItem.Rule } },
             { "nightrun.skill.breathe_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Rule, ShownItem.Rule, ShownItem.Rule } },
             { "nightrun.skill.breathe_tip_plain", new ShownItem?[] { ShownItem.Ap, ShownItem.Rule } },
             { "nightrun.skill.sprint_tip", new ShownItem?[] { ShownItem.Ap, ShownItem.Stamina, ShownItem.Rule } },

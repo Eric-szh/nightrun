@@ -223,28 +223,29 @@ namespace NightRun.Rules
             int[] s = Stats(g, mods);
             int external = 0, sup = 0;
             MagInfo mag = null;
-            bool redDot = false, gel = false, owl = false, laser = false, toy = false;
-            bool grip = mods != null && Array.IndexOf(mods, GunParts.PistolGripId) >= 0;
+            bool redDot = false, gel = false, owl = false, toy = false;
+            GunPart parts = GunPart.None;
             if (mods != null)
                 foreach (string id in mods)
                 {
+                    GunPart fx = GunParts.Of(id);
+                    parts |= fx;
                     GunModDef m = Find(id);
                     if (m == null) continue;
                     if (m.External) external++;
                     if (m.Suppress > sup) sup = m.Suppress;
                     if (m.Slot == ModSlot.Magazine) mag = new MagInfo { Id = m.Id, FirepowerPct = m.Pct[Fp] };
-                    if (Abilities.IsWatchSight(id)) redDot = true;
+                    if (Abilities.IsWatchSight(id, fx)) redDot = true;
                     if (id == Abilities.GripGelId) gel = true;
                     if (id == Abilities.NightOwlId) owl = true;
-                    if (id == Abilities.LaserId) laser = true;
                     if (id == Abilities.LaserToyId) toy = true;
                 }
 
             bool gl = mods != null && Array.IndexOf(mods, Abilities.UnderGlId) >= 0;
             if (gl) s[Fp] = Stats(g, Array.FindAll(mods, m => m != Abilities.UnderGlId))[Fp];
-            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark, PistolGrip = grip }, table ?? GunRegistry.For(c));
-            w.Parts = mods == null ? GunPart.None : GunParts.Of(id => Array.IndexOf(mods, id) >= 0);
-            w.RedDot = redDot; w.GripGel = gel; w.NightOwl = owl; w.LaserOnGun = laser; w.LaserPointer = toy;
+            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark, PistolGrip = (parts & GunPart.PistolGrip) != 0 }, table ?? GunRegistry.For(c));
+            w.Parts = parts;
+            w.RedDot = redDot; w.GripGel = gel; w.NightOwl = owl; w.LaserOnGun = (parts & GunPart.Capture) != 0; w.LaserPointer = toy;
             w.UnderGL = gl;
             return w;
         }
@@ -572,7 +573,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool UpgradeOnly(GunCandidate x) { return SignatureGuns.Of(x.GunId, null) != null; }
+        private static bool UpgradeOnly(GunCandidate x) { return SignatureGuns.UpgradeOnly(x.GunId); }
 
 
         public List<GunCandidate> BareIn(int tier)

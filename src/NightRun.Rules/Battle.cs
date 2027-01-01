@@ -371,8 +371,7 @@ namespace NightRun.Rules
             {
                 foreach (Unit u in Units) if (!u.IsAlly && mem.GoneUnits.Contains(u.Id)) _goneUnits[u.Id] = u;
                 Units.RemoveAll(u => !u.IsAlly && mem.GoneUnits.Contains(u.Id));
-                foreach (Container c in Containers) if (mem.SearchedContainers.Contains(c.Id)) { c.Searched = true; c.CardLocked = false; }
-                foreach (Container c in Containers) if (mem.EmptiedContainers.Contains(c.Id)) c.Emptied = true;
+                RecallContainers(mem);
                 foreach (Unit u in Units) Recall(u, mem);
                 Reinforcements = Holes.Count == 0 ? 0 : Math.Max(0, mem.Reinforcements);
             }
@@ -414,6 +413,7 @@ namespace NightRun.Rules
             GuardState.Set(this, setup.GuardAt != null ? new Pos(setup.GuardAt[0], setup.GuardAt[1]) : (Pos?)null);
             this.GroundStartUp(mem);
             if (mem == null) this.GroundFromLayout(setup.Ground, false);
+            CoverSearchStart(setup.CoverLoot, mem);
             AllyRules.Start(this, setup);
             EnemyFirst = setup.EnemyFirst;
             PerkNoPain = setup.PerkNoPain;
@@ -690,6 +690,9 @@ namespace NightRun.Rules
             }
             return captive;
         }
+
+
+        internal bool Doorway(Pos c) { return c == Entry || HasExit && c == Exit; }
 
 
         private bool BlockerAt(Pos p) { Unit u = UnitAt(p); return u != null && !u.Captive; }
@@ -1000,6 +1003,9 @@ namespace NightRun.Rules
         public int DazeHitPenalty(Unit u) { return (u != null && u.IsAlly && u.Intake != null ? u.Intake.Daze : 0) + PowderDazeHit(u); }
 
 
+        internal int SwitchCut(WeaponSpec w, bool switched) { return switched && !w.PartFx.SteadySwitch ? Cfg.SweepSwitchPenalty : 0; }
+
+
         public int ShotHitChance(int hand, Unit target, int shotIndex) { return ShotHitChance(hand, target, shotIndex, false); }
 
 
@@ -1008,7 +1014,7 @@ namespace NightRun.Rules
             WeaponSpec w = WeaponInHand(hand);
             int layers = AimedAt(hand, target) ? AimLayers : 0;
             if (shotIndex > 0) layers = 0;
-            return YourShotOdds(w, target, layers, shotIndex, switched && shotIndex > 0 ? Cfg.SweepSwitchPenalty : 0).P;
+            return YourShotOdds(w, target, layers, shotIndex, SwitchCut(w, switched && shotIndex > 0)).P;
         }
 
 
@@ -1561,10 +1567,12 @@ namespace NightRun.Rules
 
 
 
-        internal int FreeStepsTo(Unit actor, Pos dest)
+        internal int FreeStepsTo(Unit actor, Pos dest, Pos[] way = null)
         {
             if (actor.FreeSteps <= 0 || actor.SprintMoves > 0 || !Grid.InBounds(dest)) return 0;
-            int d = Grid.Flood(actor.Pos, _occupied, Math.Min(actor.FreeSteps, MoveCellsOf(actor)), null)[Grid.Index(dest)];
+            int most = Math.Min(actor.FreeSteps, MoveCellsOf(actor));
+            if (way != null) return way.Length <= most ? way.Length : 0;
+            int d = Grid.Flood(actor.Pos, _occupied, most, null)[Grid.Index(dest)];
             return Math.Max(0, d);
         }
 
@@ -1575,16 +1583,17 @@ namespace NightRun.Rules
         public bool CanAimPart(int hand, Unit t) { return BodyParts.Offers(this, Player, WeaponInHand(hand), t); }
 
 
-        internal bool CanWalkTo(Unit walker, Pos dest, int maxCells)
+        internal bool CanWalkTo(Unit walker, Pos dest, int maxCells, Pos[] way = null)
         {
+            if (way != null) return Along(walker, dest, maxCells, way) != null;
             return Grid.InBounds(dest) && Grid.Flood(walker.Pos, _occupied, maxCells, null)[Grid.Index(dest)] > 0;
         }
 
-        private bool WalkTo(Unit walker, Pos dest, int maxCells, int waylaySkip = -1)
+        private bool WalkTo(Unit walker, Pos dest, int maxCells, int waylaySkip = -1, Pos[] way = null)
         {
             if (!Grid.InBounds(dest)) return false;
             int steps;
-            List<Pos> path = PathFrom(walker, dest, maxCells, out steps);
+            List<Pos> path = PathFrom(walker, dest, maxCells, out steps, way);
             if (path == null) return false;
             Pos start = walker.Pos, from = start;
             int foeTrap = FoeTrapIndex(path);
@@ -1619,9 +1628,15 @@ namespace NightRun.Rules
         public List<Pos> PathTo(Pos dest, int maxCells, out int steps) { return PathFrom(Player, dest, maxCells, out steps); }
 
 
-        public List<Pos> PathFrom(Unit u, Pos dest, int maxCells, out int steps)
+        public List<Pos> PathFrom(Unit u, Pos dest, int maxCells, out int steps, Pos[] way = null)
         {
             steps = 0;
+            if (way != null)
+            {
+                List<Pos> drawn = Along(u, dest, maxCells, way);
+                if (drawn != null) steps = drawn.Count;
+                return drawn;
+            }
             if (!Grid.InBounds(dest)) return null;
             int[] parent = new int[Grid.Count];
             int[] dist = Grid.Flood(u.Pos, _occupied, maxCells, parent);
@@ -1639,12 +1654,25 @@ namespace NightRun.Rules
             }
             if (harms != null)
             {
-                List<Pos> way = Grid.LeastBad(from, c => c == dest, wall, harms, maxCells);
-                steps = way.Count;
-                return way;
+                List<Pos> clear = Grid.LeastBad(from, c => c == dest, wall, harms, maxCells);
+                steps = clear.Count;
+                return clear;
             }
             steps = dist[di];
             return Grid.WayBack(parent, from, dest);
+        }
+
+
+        private List<Pos> Along(Unit u, Pos dest, int maxCells, Pos[] way)
+        {
+            if (way.Length == 0 || way.Length > maxCells || way[way.Length - 1] != dest) return null;
+            Pos at = u.Pos;
+            foreach (Pos p in way)
+            {
+                if (!Grid.Walkable(p) || Grid.Distance(at, p) != 1 || _occupied(p)) return null;
+                at = p;
+            }
+            return new List<Pos>(way);
         }
 
 
@@ -1698,9 +1726,15 @@ namespace NightRun.Rules
 
         private void KnockBack(Unit actor, Unit t)
         {
+            KnockBack(actor, t, new Pos(t.Pos.X - actor.Pos.X, t.Pos.Y - actor.Pos.Y));
+        }
+
+
+        private void KnockBack(Unit actor, Unit t, Pos dir)
+        {
             Pos from = t.Pos, dest;
             Unit bumped;
-            if (!PryCrashes(actor, t, out dest, out bumped))
+            if (!PushCrashes(t, dir, out dest, out bumped))
             {
                 Displace(t, dest, EventType.Knocked, actor.Id, t.Id, 0);
                 return;
@@ -1839,9 +1873,23 @@ namespace NightRun.Rules
         internal int AimCost(Unit by, int prefer = -1)
         {
             WeaponSpec w = AimGun(by, prefer);
-            return w != null && w.IsGun && by.FreeAimsUsed < w.FreeAims + SharedAimFree(by, w) ? 0 : Priced(by, Stat.Ap, Ways.PayAim, Cfg.CostOther, w, prefer);
+            return w != null && w.IsGun && (FarAimFree(by, w) || by.FreeAimsUsed < w.FreeAims + SharedAimFree(by, w)) ? 0 : Priced(by, Stat.Ap, Ways.PayAim, Cfg.CostOther, w, prefer);
         }
         public int AimCost(int prefer = -1) { return AimCost(Player, prefer); }
+
+
+        internal bool FarAimFree(Unit by, WeaponSpec w)
+        {
+            if (w == null || !w.PartFx.FarAim) return false;
+            bool any = false;
+            foreach (Unit u in Units)
+            {
+                if (u.IsAlly || u.Down || !CanSee(by.Pos, u.Pos)) continue;
+                if (Grid.Within(by.Pos, u.Pos, Cfg.LongScopeRange)) return false;
+                any = true;
+            }
+            return any;
+        }
 
 
         public int AimStaminaCost { get { return AimStaminaOf(Player); } }
@@ -2480,12 +2528,13 @@ namespace NightRun.Rules
                 CardDef card = CurrentCard(u);
                 int left = Math.Max(1, g.Loaded);
                 double water = WaterIn(g);
-                int add = Recoil.Applies(g.Weapon) ? g.Weapon.RecoilWater : 0, release = g.Weapon.RecoilReleasePermille;
+                int release = g.Weapon.RecoilReleasePermille;
                 for (int open = 0; open < (card != null ? card.OpenCount : 1) && left > 0; open++)
                 {
 
                     int n = FoeOpenShots(u, g, card, s1, left);
                     if (g == lead && sureAt < 0) sureAt = FoeSureAt(u, g, left, n, recoil.Count);
+                    int add = Recoil.Applies(g.Weapon) ? KickWater(u, g.Weapon, n) : 0;
                     for (int i = 0; i < n; i++) recoil.Add(Recoil.Penalty(Recoil.At(Cfg, water, add, release, i, n)));
                     water = Recoil.After(Cfg, water, add, release, n, n);
                     left -= n;

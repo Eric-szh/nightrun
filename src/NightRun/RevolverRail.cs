@@ -42,7 +42,7 @@ namespace NightRun
 
                 item.SetContentWindow(w.Item1);
                 GunModHelper.EnableRailSlot(w.Item3);
-                Func<GameItem, GameInventory, bool> none = (it, inv) => false;
+                Func<GameItem, GameInventory, bool> none = GunSlot.Shut;
                 w.Item2.mayInventoryAddItemFunc = none;
                 w.Item4.mayInventoryAddItemFunc = none;
                 w.Item5.mayInventoryAddItemFunc = none;

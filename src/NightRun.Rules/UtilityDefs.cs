@@ -19,6 +19,8 @@ namespace NightRun.Rules
 
         internal bool AnyPiercing;
 
+        public int CoverSearch { get; private set; }
+
         public UtilityFx Fx { get; private set; }
 
         private UtilityDef(string source, string itemId) : base(source, itemId, "辅助格物品") { ItemId = itemId; }
@@ -31,6 +33,9 @@ namespace NightRun.Rules
             Opt("gives", "现成的效果，一个或一串：long_range 枪的最合适距离更远、no_point_blank 挨着的人不能用枪打、aim_stack 瞄准能叠层、aim_part 开枪能挑部位、steady_burst 连发更稳、aim_holds_hurt 受伤不丢瞄准、pierce 打中人后穿透身后一个、spare_mag 换弹省行动点但命中降低、quiet_steps 走动更不容易被察觉、stamina_up 体力上限更高、half_fed 饱食消耗减半、slot_guard 能格挡、dazzle 能晃眼（和手电一样亮着，别人从更远看见你）、pry 能推撞、free_drugs 用成瘾品不花行动点、more_dependence 依赖涨得更快",
                 "Built-in effects, one or a list: long_range better distance for guns, no_point_blank cannot shoot adjacent people, aim_stack aiming stacks, aim_part choose a body part when shooting, steady_burst steadier bursts, aim_holds_hurt keeps aim when hurt, pierce hits one person behind the target, spare_mag cheaper reloads at a hit penalty, quiet_steps harder to notice when moving, stamina_up higher stamina cap, half_fed half food use, slot_guard lets you block, dazzle lets you dazzle (it is lit like the flashlight, so you are seen from further away), pry lets you shove, free_drugs drugs cost no action points, more_dependence dependence grows faster",
                 (d, v) => Picks(v, UtilityFx.Words, UtilityFx.Effects, g => d.Give(g, true))),
+            Opt("cover_search", "每处掩体几成能搜，写百分数 1 到 100：放着它首次进一间房时，那间房的每处掩体各有这么大的几率可以搜索。放着几件取最大的，不相加",
+                "Percent from 1 to 100: while it is in the slot when a room is entered for the first time, each piece of cover there has this chance to be searchable. With several slotted the highest applies, they do not add up",
+                (d, v) => Int(v, 1, 100, n => d.CoverSearch = n)),
             Flag("use_from_slot", "写真：放在格子里也能双击用", "true: can still be used with a double click while in the slot", (d, x) => d.Give(SlotGive.UseFromSlot, x)),
             StateRow<UtilityDef>("放着它时，主角身上挂上你登记的这种状态（on 是 unit），加成、时机、按钮照它算；拿出来就摘", "Your own state (on = unit) put on the player while it is in the slot, for your stat lines, moments and buttons to look at; removed when it is taken out"),
             Ours(Opt("code", "存档里记哪一位", "Its bit in saves", (d, v) => Int(v, 1, 1 << 30, n => d.Flag = (Passive)n))),
@@ -67,6 +72,14 @@ namespace NightRun.Rules
 
 
         public static UtilityDef AnyPiercing { get { return Array.Find(All, d => d.AnyPiercing); } }
+
+
+        public static int CoverSearch(SlotSet p)
+        {
+            int most = 0;
+            foreach (UtilityDef d in All) if (p.Holds(d)) most = Math.Max(most, d.CoverSearch);
+            return most;
+        }
 
 
 

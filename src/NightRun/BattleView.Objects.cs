@@ -125,6 +125,9 @@ namespace NightRun
                 System.Func<Pos, int> at = p => g.InBounds(p) ? p.Y * g.W + p.X : -1;
                 int k;
                 foreach (Hole o in _b.Holes) if ((k = at(o.Pos)) >= 0) into[k] = into[k] * 31 + (o.Pending ? 2 : 1);
+                foreach (Pos c in _tipping) if ((k = at(c)) >= 0) into[k] = into[k] * 31 + 11;
+                for (int i = 0; i < into.Length; i++)
+                    if (_b.IsShelf(g.At(i))) into[i] = into[i] * 31 + (SeeThrough(new Pos(g.At(i).X, g.At(i).Y - 1)) ? 2 : 1);
                 _marksNow = RoomMarks();
                 foreach (SceneMarksState.Mark m in _marksNow) if ((k = at(m.Cell)) >= 0) into[k] = into[k] * 31 + m.No + 9;
                 for (int i = 0; i < into.Length; i++)
@@ -310,7 +313,7 @@ namespace NightRun
 
                     Terrain t = g.Get(c);
                     Container box = null;
-                    foreach (Container k in _b.Containers) if (k.Pos == c) box = k;
+                    foreach (Container k in _b.Containers) if (k.Pos == c && !k.Cover) box = k;
                     if (box != null)
                     {
                         string key = CrateKey(box);
@@ -339,6 +342,7 @@ namespace NightRun
                         if (!Sprite(_objectLayer, "nr_wall", px, py, false)) Wall(x, y, px, py);
                         DrawUpperWallDecor(c, px, py);
                     }
+                    else if (_tipping.Contains(c)) { }
                     else if (t == Terrain.HalfCover && MachineAt(c) != null) using (Stands(StandKind.Box)) DrawMachine(MachineAt(c), px, py);
                     else if (t == Terrain.HalfCover && SwitchAt(c) != null) using (Stands(StandKind.Box)) DrawSwitch(SwitchAt(c), px, py);
                     else if (t == Terrain.HalfCover)
@@ -521,12 +525,18 @@ namespace NightRun
             Sprite s = GroundPicture(on.Value);
             if (s == null) return false;
             if (c != on.Value.Pos) return true;
-            float w = _cell * on.Value.Kind.Width, h = w * s.rect.height / s.rect.width;
-            if (on.Value.Kind.Form == GroundForm.Cover) DrawGroundMark(on.Value, s, px, py, w);
-            Image img = Ui.Box(_objectLayer, px, py + _cell - h, w, h, Ambient);
-            img.sprite = s;
-            ShadeUnder(img, ShadeKind.Thing);
+            if (on.Value.Kind.Form == GroundForm.Cover) DrawGroundMark(on.Value, s, px, py, _cell * on.Value.Kind.Width);
+            ShadeUnder(DrawGroundUpright(_objectLayer, on.Value, s, px, py), ShadeKind.Thing);
             return true;
+        }
+
+
+        private static Image DrawGroundUpright(RectTransform layer, PoolsState.Pool on, Sprite s, float px, float py)
+        {
+            float w = _cell * on.Kind.Width, h = w * s.rect.height / s.rect.width;
+            Image img = Ui.Box(layer, px, py + _cell - h, w, h, Ambient);
+            img.sprite = s;
+            return img;
         }
 
 

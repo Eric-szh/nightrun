@@ -36,6 +36,14 @@ namespace NightRun
             if (him != null && _runFor != was) _runSince = Time.unscaledTime;
         }
 
+
+        private static void StrikeOnPlay(StrikeAsk ask)
+        {
+            _runFor = ask.Him;
+            _runSince = 0f;
+            _runPick = PickMove(ask);
+        }
+
         private static StrikeAsk RunAsk(int him, Pos lands) { return new StrikeAsk { Camera = StrikeCamera.Side, Me = _b.Player.Id, Him = him, Hand = -1, Eye = Foot(lands), Runs = true }; }
 
 
@@ -63,7 +71,7 @@ namespace NightRun
 
         private static void RunBegin()
         {
-            int hit, run = _lastDid == ActionType.Charge || _lastDid == ActionType.Cqb ? _order.ChargeAt(out hit) : hit = -1;
+            int hit, run = _lastDid == ActionType.Charge || _lastDid == ActionType.Cqb || _lastDid == ActionType.Melee ? _order.ChargeAt(out hit) : hit = -1;
             if (hit < 0 || !ModSettings.ShoulderCam || FastNow) return;
 
             if (_queue[hit].TargetId != _runFor || Time.unscaledTime - _runSince < DoubleWithin) return;
@@ -237,7 +245,9 @@ namespace NightRun
             foreach (int id in _strike.Pair)
             {
                 FigureActor a = ActorOf(id);
-                if (a != null) a.Point(Angle(StrikeFaces(id)));
+                if (a == null) continue;
+                a.Point(Angle(StrikeFaces(id)));
+                a.Lower(_talk != null && id == _b.Player.Id);
             }
         }
 

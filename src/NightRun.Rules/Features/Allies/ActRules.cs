@@ -81,7 +81,7 @@ namespace NightRun.Rules
                 if (!all[i].Covers(at) || Array.IndexOf(d.On, (string)r["kind"]) < 0 || !d.Others && !(bool)r["mine"]) continue;
                 if (hit == null || item != null && (int)r["no"] == item.Value.No) hit = r;
             }
-            if (hit == null && Array.IndexOf(d.On, "box") >= 0 && b.Containers.Exists(k => k.Pos == at)) hit = new Row(3) { { "kind", "box" }, { "x", at.X }, { "y", at.Y } };
+            if (hit == null && Array.IndexOf(d.On, "box") >= 0 && b.Containers.Exists(k => k.Pos == at && !k.Cover)) hit = new Row(3) { { "kind", "box" }, { "x", at.X }, { "y", at.Y } };
             if (hit != null) return hit;
             Unit t = Array.IndexOf(d.On, "unit") >= 0 ? PersonAt(b, u, d, at) : null;
             if (t != null) return new Row(4) { { "kind", "unit" }, { "x", at.X }, { "y", at.Y }, { "id", t.Id } };

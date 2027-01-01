@@ -476,6 +476,9 @@ namespace NightRun.Rules
         internal static readonly AttackRule Shelf = Sure("Shelf", AngerWhen.ByCaller, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Records, PainEvent.Crashed, PainMark.Never, StunHow.Slam));
 
+        internal static readonly AttackRule RamCrash = Sure("RamCrash", AngerWhen.ByCaller, GuardWhen.AfterRounding,
+            new SureRule(ArmorUse.Cuts, HeavyPain.Ignores, PainScale.Never, PeakPain.Records, PainEvent.Never, PainMark.Never, StunHow.Never));
+
         internal static readonly AttackRule Popper = Sure("Popper", AngerWhen.ByCaller, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Slam));
 
@@ -502,6 +505,9 @@ namespace NightRun.Rules
 
         internal static readonly AttackRule AllyBeam = Sure("AllyBeam", AngerWhen.AtOnce, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Cuts, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Never));
+
+        internal static readonly AttackRule LinkPass = Sure("LinkPass", AngerWhen.Never, GuardWhen.AfterRounding,
+            new SureRule(ArmorUse.Ignores, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Never));
 
         internal static readonly AttackRule Flash = Sure("Flash", AngerWhen.Never, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Flash));

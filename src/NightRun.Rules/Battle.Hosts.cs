@@ -135,9 +135,9 @@ namespace NightRun.Rules
         void IActionHost.FlavorEvents(Unit u, FxResult r) { FlavorEvents(u, r); }
         void IActionHost.Flavored(Unit u, FoodWord w, int amount) { Flavored(u, w, amount); }
         void IActionHost.Energize(Unit u, int stamina) { Energize(u, stamina); }
-        bool IActionHost.WalkTo(Unit u, Pos dest, int maxCells, int skip)
+        bool IActionHost.WalkTo(Unit u, Pos dest, int maxCells, int skip, Pos[] way)
         {
-            if (!WalkTo(u, dest, maxCells, skip)) return false;
+            if (!WalkTo(u, dest, maxCells, skip, way)) return false;
             if (skip >= 0) _lastWalkSkip = skip;
             return true;
         }
@@ -152,6 +152,7 @@ namespace NightRun.Rules
         void IActionHost.Lure(Unit u, Pos at, int kind) { Lure(u, at, kind); }
         void IActionHost.RunThrow(ThrowableDef def, Unit thrower, Pos c) { RunThrow(def, thrower, c); }
         void IActionHost.TipDown(Unit by, Pos shelf, List<Pos> cells) { this.TipDown(by, shelf, cells); }
+        void IActionHost.RamCrash(Unit by, Pos at, WeaponSpec w, int dmgPct) { RamCrash(by, at, w, dmgPct); }
         void IActionHost.TakeGateCard(Pos cell)
         {
             HasGateCard = true;

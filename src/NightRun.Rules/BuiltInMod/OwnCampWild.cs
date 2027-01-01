@@ -32,6 +32,11 @@ namespace NightRunBuiltIn
             ground(source, "camp_heap", Thing("heap", "tall", "picture", "nr_camp_heap", "leave", "stay", "topple", OwnCamp.R("cells", 2, "pain", 40, "stun", 1, "ap", 1, "into", "camp_heap_down", "into_wide", "camp_heap_down_wide")));
             ground(source, "camp_heap_down", Thing("heap_down", "cover", "picture", "nr_camp_heap_down", "leave", "stay"));
             ground(source, "camp_heap_down_wide", Thing("heap_down", "cover", "picture", "nr_camp_heap_down_wide", "width", 2, "leave", "stay"));
+
+            var fallen = (Action<string, string, int>)((id, picture, width) => ground(source, "shelf_" + id, Thing("shelf_down", "cover", "picture", "nr_shelf_down_" + picture, "width", width, "leave", "stay")));
+            foreach (string way in new[] { "n", "s", "e", "w" }) fallen("fallen_" + way, way, 1);
+            foreach (string way in new[] { "e", "w" }) fallen("wide_" + way, "wide_" + way, 2);
+            foreach (string way in new[] { "n", "s" }) { fallen("up_" + way, way + "_up", 1); fallen("low_" + way, way + "_low", 1); }
             ground(source, "camp_machine", Thing("machine", "tall", "picture", "item:ruined_machine_small", "desc", OwnCamp.Text + "ground_machine_desc", "leave", "stay"));
             foreach (string name in new[] { "shell", "tank" }) ground(source, "camp_" + name, Thing(name, "tall", "picture", "nr_camp_" + name, "leave", "stay"));
             foreach (string name in new[] { "pipe", "shelf_down", "slab", "dumpster" }) ground(source, "camp_" + name, Cover(name, 2));
